@@ -562,6 +562,40 @@ function bmEvalHTML(bm) {
   return '<div class="dim" style="font-size:11px">' + n('err') + ' errors · ' + n('warn') + ' avisos · ' + n('ok') + ' correctes</div><div class="bmlist">' + ev.slice().sort((a, b) => ord[a.lvl] - ord[b.lvl]).map((x, i) => '<div class="bmev ' + x.lvl + '" data-ev="' + i + '" title="' + (x.ids.length ? 'Clic: selecciona els espais' : '') + '"><i>' + ic[x.lvl] + '</i><span>' + esc(x.msg) + '</span></div>').join('') + '</div>';
 }
 
+/* ---------- límits d'espai a l'IFC (v0.69) ----------
+   IfcRelSpaceBoundary entre cada IfcSpace i el mur o forjat generat que el limita, amb la geometria
+   de la cara com a IfcCurveBoundedPlane en coordenades de l'espai (relatives a la planta). */
+function bmBoundaries(x) {
+  const bm = S.model && S.model.bm; if (!bm || !bm.cells.length) return 0;
+  const { E, G, oh, idOf, rf } = x, L = bmLv(), byKey = new Map(bmGenGroups().map(g => [g.par.bmk, g])); let n = 0;
+  const P3 = p => E('IFCCARTESIANPOINT((' + p.map(rf).join(',') + '))'), D3 = d => E('IFCDIRECTION((' + d.map(rf).join(',') + '))');
+  const plane = (o, z, xd) => E('IFCPLANE(' + E('IFCAXIS2PLACEMENT3D(' + P3(o) + ',' + D3(z) + ',' + D3(xd) + ')') + ')');
+  const cbp = (pl, pts2) => { const ps = pts2.map(p => E('IFCCARTESIANPOINT((' + rf(p[0]) + ',' + rf(p[1]) + '))')); ps.push(ps[0]); return E('IFCCURVEBOUNDEDPLANE(' + pl + ',' + E('IFCPOLYLINE((' + ps.join(',') + '))') + ',())'); };
+  const rel = (sp, elId, geo, ext, tag) => { E('IFCRELSPACEBOUNDARY(' + G('sb' + tag) + ',' + oh + ',$,$,' + sp + ',' + elId + ',' + E('IFCCONNECTIONSURFACEGEOMETRY(' + geo + ',$)') + ',.PHYSICAL.,' + (ext ? '.EXTERNAL.' : '.INTERNAL.') + ')'); n++; };
+  for (const s of BM.topology(bm, L)) {
+    const g = byKey.get(s.key), el = g && idOf.get(g.id); if (!el) continue;
+    const d = [s.b[0] - s.a[0], s.b[1] - s.a[1]], len = Math.hypot(d[0], d[1]); if (len < 1e-4) continue; const u = [d[0] / len, d[1] / len, 0];
+    for (const cid of [s.l, s.r]) {
+      if (cid == null) continue; const c = bm.cells.find(q => q.id === cid), sp = idOf.get('bmsp' + cid); if (!c || !sp) continue;
+      const [z0, z1] = bmCellZ(c), lb = L.find(l => l.id === s.lv), zb = (lb ? lb.elev : z0) - z0, zt = Math.min(z1, BM.nextLv(L, s.lv) ? BM.nextLv(L, s.lv).elev : z1) - z0;
+      const nIn = cid === s.l ? [-u[1], u[0], 0] : [u[1], -u[0], 0]; /* normal cap a dins de l'espai; X = u, Z = −normal (cap al mur), Y = amunt */
+      const zdir = [-nIn[0], -nIn[1], 0], yv = [zdir[1] * u[2] - zdir[2] * u[1], zdir[2] * u[0] - zdir[0] * u[2], zdir[0] * u[1] - zdir[1] * u[0]], up = yv[2] >= 0 ? 1 : -1;
+      const xd = up > 0 ? u : [-u[0], -u[1], 0], o = up > 0 ? [s.a[0], s.a[1], zb] : [s.b[0], s.b[1], zb];
+      rel(sp, el, cbp(plane(o, zdir, xd), [[0, 0], [len, 0], [len, zt - zb], [0, zt - zb]]), s.r == null, s.key + ':' + cid);
+    }
+  }
+  for (const g of byKey.values()) {
+    if (g.par.type !== 'slab') continue; const el = idOf.get(g.id); if (!el) continue; const slab = [BM.ccw(g.par.pts)];
+    for (const c of bm.cells) {
+      const t = BM.cellTop(c, L), bot = c.lv === g.par.lv, top = t && t.id === g.par.lv; if (!bot && !top) continue; const sp = idOf.get('bmsp' + c.id); if (!sp) continue;
+      const [z0, z1] = bmCellZ(c), z = bot ? 0 : z1 - z0, k = 0;
+      BM.pieces(BM.inter(BM.cellMP(c), slab)).forEach((pc, i) => { if (BM.area(pc.outer) < 0.01) return; const ring = bot ? pc.outer.slice().reverse() : pc.outer;
+        rel(sp, el, cbp(plane([0, 0, z], bot ? [0, 0, -1] : [0, 0, 1], [1, 0, 0]), ring.map(p => [p[0], bot ? -p[1] : p[1]])), false, 'h' + g.id + ':' + c.id + ':' + i); });
+    }
+  }
+  return n;
+}
+
 /* ---------- panell «Projecte» ---------- */
 function bmPanel(b) {
   const bm = bmEnsure(), sA = bm.site.pts ? Math.abs(BM.area(bm.site.pts)) : 0;

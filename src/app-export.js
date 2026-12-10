@@ -198,6 +198,7 @@ function buildIFC(els, opt) {
     count++;
   }
   for (const [op, fid] of PENDF) if (idOf.has(fid)) E('IFCRELFILLSELEMENT(' + G('rfc' + fid) + ',' + oh + ',$,$,' + op + ',' + idOf.get(fid) + ')');
+  if (typeof bmBoundaries === 'function') { const nb = bmBoundaries({ E, G, oh, idOf, rf }); if (nb) notes.push(nb + ' límits d’espai (IfcRelSpaceBoundary) a partir de les cares del B-model.'); }
   for (const [k, s] of stor) {
     if (s.items.length) E('IFCRELCONTAINEDINSPATIALSTRUCTURE(' + G('ct' + k) + ',' + oh + ',$,$,(' + s.items.join(',') + '),' + s.id + ')');
     if (s.agg.length) E('IFCRELAGGREGATES(' + G('ag' + k) + ',' + oh + ',$,$,' + s.id + ',(' + s.agg.join(',') + '))');
