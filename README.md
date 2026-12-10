@@ -20,7 +20,7 @@ Obre `pagescat/index.html` des d'una adreça HTTPS (per exemple GitHub Pages) am
 
 ### Funcions
 
-**Projecte (B-model), la base del model:** l'edifici és una subdivisió de l'espai en espais funcionals i constructius. Tres entrades combinables sobre el mateix model: estructurador (parcel·la des d'una cara o del GML del Cadastre, paràmetres urbanístics, nivells i eixos), envolvent per nivell (reculades, AMR, àtic, afegeix/resta) i espais (encaix, divisió, unió, dobles alçades, adaptació a coberta). Programa de necessitats en CSV amb graf de relacions i esbós automàtic; murs, forjats i pilars derivats; avaluació contínua; espais exportats com a `IfcSpace`.
+**Projecte (B-model), la base del model:** l'edifici és una subdivisió de l'espai en espais funcionals i constructius. Tres entrades combinables sobre el mateix model: estructurador (parcel·la des d'una cara o del GML del Cadastre, paràmetres urbanístics, nivells i eixos), envolvent per nivell (reculades, AMR, àtic, afegeix/resta) i espais (encaix, divisió, unió, dobles alçades, adaptació a coberta). Programa de necessitats en CSV amb graf de relacions i esbós automàtic; murs, forjats i pilars derivats (amb la posició del mur respecte al límit triable per cara i fins a cobertes inclinades); espais seleccionables i editables amb agafadors al 3D; quadre de superfícies; avaluació contínua; `IfcSpace` i `IfcRelSpaceBoundary` a l'IFC.
 
 Navegació configurable, dibuix amb snaps (final, punt mig, creuaments), eixos de pilars, murs, forjats, pilars, obertures amb forat real, escales rectes, en L i en U, components amb eixos, seccions BIM i estils de visualització. Exportació IFC i DXF.
 

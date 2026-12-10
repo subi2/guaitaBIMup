@@ -123,4 +123,11 @@ chk(near(AT.levels[0].constr, 10.6 * 5.6, 1e-3), 'construïda = 10,6 × 5,6 (fa�
 chk(AT.fns.length === 1 && near(AT.fns[0].util, 49.5), 'resum per funció');
 const kx = BM.topology(bmA, LV).find(s => s.r != null).key; bmA.fo[kx] = { place: 'l' };
 const AT2 = BM.areaTable(bmA, LV); chk(near(AT2.rows[0].util, 24.5) && near(AT2.rows[1].util, 25), 'envà desplaçat cap a «a»: a perd 0,5, b no perd res');
+// v0.72 · posició dels murs
+const sE = BM.topology(bmA, LV).find(s => s.r == null);
+chk(near(BM.wallOf(bmA, sE).off, -0.15), 'façana per defecte: cap a fora (−t/2)');
+bmA.ft.ext.place = 'in'; chk(near(BM.wallOf(bmA, sE).off, 0.15), 'tipus de façana «cap a dins»: +t/2');
+bmA.fo[sE.key] = { off: 0.05 }; chk(near(BM.wallOf(bmA, sE).off, 0.05), 'desfasament propi d’una cara (5 cm)');
+bmA.fo[sE.key] = { place: 'c' }; chk(near(BM.wallOf(bmA, sE).off, 0), 'cara centrada');
+const AT3 = BM.areaTable(bmA, LV); chk(AT3.rows[0].util < 24.5, 'la posició afecta la superfície útil');
 console.log('\n' + ok + ' OK · ' + fail + ' FAIL'); process.exit(fail ? 1 : 0);

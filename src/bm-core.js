@@ -95,11 +95,12 @@ const BM = (() => {
     const N = v => { const x = +v; return isFinite(x) ? x : 0; };
     for (const k of Object.keys(n.urb)) b.urb[k] = N(b.urb[k]);
     for (const k of ['span', 'h0', 'h']) b.str[k] = N(b.str[k]); if (b.str.rot != null) b.str.rot = isFinite(+b.str.rot) ? +b.str.rot : null;
-    for (const k of Object.keys(b.ft)) { const o = b.ft[k] || {}; b.ft[k] = k === 'col' ? { w: N(o.w) || 0.3 } : { t: N(o.t) || n.ft[k] && n.ft[k].t || 0.1 }; }
+    const PL = ['in', 'out', 'c', 'l', 'r'];
+    for (const k of Object.keys(b.ft)) { const o = b.ft[k] || {}; b.ft[k] = k === 'col' ? { w: N(o.w) || 0.3 } : Object.assign({ t: N(o.t) || n.ft[k] && n.ft[k].t || 0.1 }, PL.includes(o.place) ? { place: o.place } : {}); }
     b.site.front = N(b.site.front) | 0; b.nid = N(b.nid) || 1;
     for (const c of b.cells || []) { c.id = N(c.id); c.lv = N(c.lv); if (c.lvTop != null) c.lvTop = N(c.lvTop); if (c.prog != null) c.prog = N(c.prog); }
     for (const r of (b.prog && b.prog.rows) || []) { r.id = N(r.id); if (r.area != null) r.area = N(r.area); }
-    for (const k of Object.keys(b.fo || {})) { const o = b.fo[k] || {}; if (o.off === true) { o.open = true; delete o.off; } if (o.t != null) o.t = N(o.t); if (o.off != null) o.off = N(o.off); b.fo[k] = o; } /* v0.68: «cara oberta» passa d'off a open */
+    for (const k of Object.keys(b.fo || {})) { const o = b.fo[k] || {}; if (o.off === true) { o.open = true; delete o.off; } if (o.t != null) o.t = N(o.t); if (o.off != null) o.off = N(o.off); if (o.place != null && !['in', 'out', 'c', 'l', 'r'].includes(o.place)) delete o.place; b.fo[k] = o; } /* v0.68: «cara oberta» passa d'off a open */
     return b;
   }
 
@@ -299,8 +300,9 @@ const BM = (() => {
   /* mur d'una cara: gruix i desplaçament de l'eix respecte al límit (positiu = cap a l'espai de l'esquerra, s.l)
      per defecte: envà centrat (0) i façana cap a fora (−t/2). bm.fo[key] = { t, off, place } ho canvia. */
   function wallOf(bm, s) {
-    const fo = bm.fo[s.key] || {}, ext = s.r == null, t = +fo.t > 0 ? +fo.t : (ext ? bm.ft.ext.t : bm.ft.int.t);
-    let off = ext ? -t / 2 : 0;
+    const fo = bm.fo[s.key] || {}, ext = s.r == null, ty = ext ? bm.ft.ext : bm.ft.int, t = +fo.t > 0 ? +fo.t : ty.t;
+    /* posició per defecte del tipus (v0.72): façana 'out' | 'c' | 'in'; envà 'c' | 'l' | 'r' */
+    const dp = ty.place || (ext ? 'out' : 'c'); let off = dp === 'in' || dp === 'l' ? t / 2 : dp === 'out' || dp === 'r' ? -t / 2 : 0;
     if (fo.place === 'in') off = t / 2; else if (fo.place === 'out') off = -t / 2; else if (fo.place === 'c') off = 0;
     else if (fo.place === 'r') off = -t / 2; else if (fo.place === 'l') off = t / 2;
     if (fo.off != null && isFinite(+fo.off) && fo.place == null) off = +fo.off;
