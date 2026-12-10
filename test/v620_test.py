@@ -6,7 +6,8 @@ VER = sys.argv[1] if len(sys.argv) > 1 else '0.62.0'
 res = {"ok": 0, "fail": 0}
 def chk(c, m):
     res["ok" if c else "fail"] += 1; print(("OK  " if c else "FAIL") + " " + m)
-URL = "file:///home/claude/g3d/out/guaitaBIMup_v%s.html" % VER
+FN = "guaitaBIMup-espai_v" if tuple(map(int, VER.split("."))) >= (0, 67, 0) else "guaitaBIMup_v"
+URL = "file:///home/claude/g3d/out/%s%s.html" % (FN, VER)
 SITE = """(()=>{const bm=S.model.bm;bm.site.pts=[[0,0],[20,0],[20,30],[0,30]];bm.site.front=0;Object.assign(bm.urb,{amr:13.5,plantes:4,recF:3,recP:3,recL:2,atic:2,edif:2,ocup:0.7});Object.assign(bm.str,{span:6,h0:4,h:3});bmGenerateStructure();})()"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])

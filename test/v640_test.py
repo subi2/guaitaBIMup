@@ -6,7 +6,8 @@ VER = sys.argv[1] if len(sys.argv) > 1 else '0.64.0'
 res = {"ok": 0, "fail": 0}
 def chk(c, m):
     res["ok" if c else "fail"] += 1; print(("OK  " if c else "FAIL") + " " + m)
-URL = "file:///home/claude/g3d/out/guaitaBIMup_v%s.html" % VER
+FN = "guaitaBIMup-espai_v" if tuple(map(int, VER.split("."))) >= (0, 67, 0) else "guaitaBIMup_v"
+URL = "file:///home/claude/g3d/out/%s%s.html" % (FN, VER)
 SITE = """(()=>{const bm=S.model.bm;bm.site.pts=[[0,0],[12,0],[12,10],[0,10]];bm.site.front=0;Object.assign(bm.urb,{amr:7,plantes:2,recF:0,recP:0,recL:0});Object.assign(bm.str,{span:4,h0:3,h:3});bmGenerateStructure();setLevel(S.model.levels[0].id);})()"""
 CSV = "Nom;Funció;Superfície (m2);Nivell;Quantitat;Adjacent;A prop;Lluny\nEstar;Estar;30;PB;1;Cuina;Rebedor;\nCuina;Cuina;14;PB;1;Estar;;Dormitori\nRebedor;Circulació;8;PB;1;;Estar;\nBany;Higiene;6;PB;1;;;\nDormitori;Dormir;14;P1;3;;;Cuina\nBany P1;Higiene;6;1;1;Dormitori 1;;\n"
 with sync_playwright() as p:

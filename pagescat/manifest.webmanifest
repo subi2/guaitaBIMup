@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "guaitaBIMup",
-  "short_name": "guaitaBIMup",
+  "name": "guaitaBIMup Espai",
+  "short_name": "BIMup Espai",
   "description": "Modelador 3D tipus SketchUp amb eines BIM (Guaita Apps)",
   "lang": "ca",
   "start_url": "./",

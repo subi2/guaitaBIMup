@@ -1,13 +1,13 @@
 const fs=require('fs');const r=f=>fs.readFileSync(f,'utf8');
-const VER=r('src/app-core.js').match(/const VERSION = '([^']+)'/)[1];
+const VER=r('src/app-core.js').match(/const VERSION = '([^']+)'/)[1], APP=r('src/app-core.js').match(/const APPNAME = '([^']+)'/)[1], FN=APP.replace(/ /g,'-').replace('Espai','espai');
 const lic=`<!--
 SPDX-License-Identifier: AGPL-3.0-only
-guaitaBIMup v${VER} — © SBS BiM Consulting, Jordi Subirós
+${APP} v${VER} (evolució de guaitaBIMup) — © SBS BiM Consulting, Jordi Subirós
 Inclou Three.js r160 (MIT) © 2010-2023 three.js authors i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010-2023.
 -->`;
 const html=`<!DOCTYPE html>
 ${lic}
-<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>guaitaBIMup v${VER}</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${APP} v${VER}</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
 <style>
 ${r('src/style.css')}
 </style></head><body>
@@ -58,7 +58,7 @@ ${r('src/app-bm.js')}
 ${r('src/app-dock.js')}
 ${r('src/app-ui.js')}
 </script></body></html>`;
-fs.mkdirSync('out',{recursive:true});fs.writeFileSync(`out/guaitaBIMup_v${VER}.html`,html);
+fs.mkdirSync('out',{recursive:true});fs.writeFileSync(`out/${FN}_v${VER}.html`,html);
 // extreu JS per a node --check
 fs.writeFileSync('out/_app.js',html.split('<script>').slice(2).join('').replace(/<\/script>[\s\S]*$/,''));
 console.log('OK',(html.length/1024|0)+' kb');

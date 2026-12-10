@@ -6,7 +6,8 @@ VER = sys.argv[1] if len(sys.argv) > 1 else '0.61.0'
 res = {"ok": 0, "fail": 0}
 def chk(c, m):
     res["ok" if c else "fail"] += 1; print(("OK  " if c else "FAIL") + " " + m)
-URL = "file:///home/claude/g3d/out/guaitaBIMup_v%s.html" % VER
+FN = "guaitaBIMup-espai_v" if tuple(map(int, VER.split("."))) >= (0, 67, 0) else "guaitaBIMup_v"
+URL = "file:///home/claude/g3d/out/%s%s.html" % (FN, VER)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     pg = b.new_page(viewport={"width": 1600, "height": 950}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); ev = pg.evaluate; W = lambda t=250: pg.wait_for_timeout(t)

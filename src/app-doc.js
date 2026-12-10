@@ -178,7 +178,7 @@ function docSheet(keys, opt) {
     txt(x0 + 2, y0 + 29.5, T.project || baseName(), 3.2); txt(x0 + 2, y0 + 20.5, T.title || opt.title || '', 3.6);
     txt(x0 + 2, y0 + 11.5, 'Escala ' + (new Set(items.map(d => d.N)).size === 1 ? '1:' + items[0].N : 'indicada') + '   ·   ' + fmtP[0] + '   ·   ' + (T.date || new Date().toISOString().slice(0, 10)), 2.4);
     txt(x0 + 2, y0 + 2.5, (T.author || '') + (T.firm ? '   ·   ' + T.firm : ''), 2.2); txt(x0 + 98, y0 + 11.5, 'Núm.', 2); txt(x0 + 98, y0 + 3, T.num || '—', 5); }
-    txt(mg + 3, mg + 2.5, 'guaitaBIMup ' + VERSION, 1.8, '#666666');
+    txt(mg + 3, mg + 2.5, APPNAME + ' ' + VERSION, 1.8, '#666666');
   } else {
   for (const [a, b, c, d2] of [[mg, mg, Wp - mg, mg], [Wp - mg, mg, Wp - mg, Hp - mg], [Wp - mg, Hp - mg, mg, Hp - mg], [mg, Hp - mg, mg, mg], [mg, mg + tb, Wp - mg, mg + tb]]) line(a, b, c, d2, 0.35, '#000000', 'G-MARC');
   P.push({ t: 't', x: mg + 3, y: mg + 4, s: baseName() + '  ·  ' + (opt.title || (items.length > 1 ? 'Làmina multivista' : items[0].name)) + '  ·  Escala ' + (new Set(items.map(d => d.N)).size === 1 ? '1:' + items[0].N : 'a cada vista') + '  ·  ' + fmtP[0] + '  ·  ' + new Date().toISOString().slice(0, 10) + '  ·  guaitaBIMup ' + VERSION + ' · SBS BIM Consulting', h: 3, col: '#000000', layer: 'G-MARC' });
@@ -256,7 +256,7 @@ function tbData(D, items, fmtP, W, H) {
   for (const [k, v] of Object.entries(P)) if (k !== 'logo' && k !== 'extra') o['projecte.' + k] = v; for (const [k, v] of (P.extra || [])) if (k) o['projecte.' + k] = v;
   for (const [k, v] of Object.entries(Sh)) if (typeof v !== 'object') o['planol.' + k] = v;
   o['planol.escala'] = sc; o['planol.full'] = fmtP ? fmtP[0] + ' (' + Math.round(W) + '×' + Math.round(H) + ')' : ''; o['planol.format'] = fmtP ? fmtP[0] : '';
-  if (!o['planol.data']) o['planol.data'] = new Date().toISOString().slice(0, 10); o['app'] = 'guaitaBIMup ' + VERSION; o._logo = P.logo || null; o._N = items && items.length ? items[0].N : 100; return o;
+  if (!o['planol.data']) o['planol.data'] = new Date().toISOString().slice(0, 10); o['app'] = APPNAME + ' ' + VERSION; o._logo = P.logo || null; o._N = items && items.length ? items[0].N : 100; return o;
 }
 const tbText = (s, D) => String(s || '').replace(/\{([\w.]+)\}/g, (m, k) => D[k] != null && D[k] !== '' ? String(D[k]) : '');
 /* items en mm locals (origen a baix a l'esquerra del bloc) → primitives */

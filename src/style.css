@@ -359,3 +359,7 @@ kbd{font-family:var(--mono);font-size:11px;background:var(--panel-3);border:1px 
 .bmtab .warn{color:var(--warn)}.bmtab .ok{color:var(--accent)}
 .bmgraph{background:var(--ink);border:1px solid var(--line);border-radius:8px}
 .bmtab .num{white-space:nowrap}
+/* v0.67 · etiquetes d'espai */
+.lab.bmlab{background:rgba(14,17,22,.78);color:#E7EAEE;border:1px solid rgba(255,255,255,.14);border-radius:5px;padding:1px 6px;font-size:11px;line-height:1.35;text-align:center}
+.lab.bmlab i{display:block;font-style:normal;color:#D6FB41;font-family:var(--mono);font-size:10px}
+.lab.bmlab.sel{border-color:#fff;box-shadow:0 0 0 1px #fff}

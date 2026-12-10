@@ -290,7 +290,7 @@ function scenesPanel(b) {
 function scenesPanelOld(b) { S.model.views.forEach(v => { const r = el('div', 'row', '<span class="gw">' + esc(v.name) + '</span>'); const o = el('button', 'btn sm', 'Obre'); o.onclick = () => openView('scene:' + v.id); const x = el('button', 'x', '✕'); x.onclick = () => { pushUndo(); S.model.views = S.model.views.filter(y => y !== v); closeTab('scene:' + v.id); refreshAll(); }; r.appendChild(o); r.appendChild(x); b.appendChild(r); }); }
 
 /* ---------- estat, pestanyes i sincronització ---------- */
-function updFileInfo() { $('fileName').textContent = S.fileName; $('fileState').textContent = S.dirty ? 'sense desar' : ''; $('fileInfo').classList.toggle('dirty', S.dirty); document.title = (S.dirty ? '• ' : '') + S.fileName + ' — guaitaBIMup ' + VERSION; }
+function updFileInfo() { $('fileName').textContent = S.fileName; $('fileState').textContent = S.dirty ? 'sense desar' : ''; $('fileInfo').classList.toggle('dirty', S.dirty); document.title = (S.dirty ? '• ' : '') + S.fileName + ' — ' + APPNAME + ' ' + VERSION; }
 function syncUI() {
   document.querySelectorAll('.tb[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === S.tool));
   const i = TOOLINFO[S.tool]; $('stTool').textContent = S.boolPend ? 'BOOLEANA · ' + BOOL_NAMES[S.boolPend] : (i ? i[0] : S.tool); $('stHint').textContent = S.boolPend ? 'Selecciona A i B, després Enter · Esc cancel·la' : (i ? i[2] : '');
@@ -354,7 +354,7 @@ window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault()
 /* ---------- diàlegs ---------- */
 function dlg(html) { $('dlgBox').innerHTML = html + '<div style="text-align:right"><button class="btn acc" id="dlgOk">Tanca</button></div>'; $('dlg').classList.add('show'); $('dlgOk').onclick = () => $('dlg').classList.remove('show'); }
 $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').classList.remove('show'); };
-function aboutDlg() { dlg('<h3>guaitaBIMup ' + VERSION + '</h3><p>Modelador 3D tipus SketchUp de la suite Guaita Apps, amb nivells, eixos de pilars, classificació IFC i projeccions cònica, axonomètrica, cavallera i militar.</p><p>© SBS BiM Consulting, Jordi Subirós · Llicència AGPL-3.0-only.<br>Inclou Three.js (MIT) © 2010–2023 three.js authors.</p>'); }
+function aboutDlg() { dlg('<h3>' + APPNAME + ' ' + VERSION + '</h3><p>Modelador BIM de la suite Guaita Apps que parteix dels espais (B-model): estructurador, envolvent, espais del programa de necessitats i construcció derivada. Evolució de guaitaBIMup, amb nivells, eixos de pilars, classificació IFC i projeccions cònica, axonomètrica, cavallera i militar.</p><p>© SBS BiM Consulting, Jordi Subirós · Llicència AGPL-3.0-only.<br>Inclou Three.js (MIT) © 2010–2023 three.js authors, OpenSKP (MIT) i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010–2023.</p>'); }
 
 /* ---------- teclat ---------- */
 let seq = '', seqT = null;

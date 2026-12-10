@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
 SPDX-License-Identifier: AGPL-3.0-only
-guaitaBIMup v0.66.1 — © SBS BiM Consulting, Jordi Subirós
+guaitaBIMup Espai v0.67.0 (evolució de guaitaBIMup) — © SBS BiM Consulting, Jordi Subirós
 Inclou Three.js r160 (MIT) © 2010-2023 three.js authors i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010-2023.
 -->
-<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>guaitaBIMup v0.66.1</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>guaitaBIMup Espai v0.67.0</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
 <style>
 :root{
   --ink:#0E1116; --panel:#171B21; --panel-2:#1E232B; --panel-3:#252B34; --line:#2A313B;
@@ -367,11 +367,15 @@ kbd{font-family:var(--mono);font-size:11px;background:var(--panel-3);border:1px 
 .bmtab .warn{color:var(--warn)}.bmtab .ok{color:var(--accent)}
 .bmgraph{background:var(--ink);border:1px solid var(--line);border-radius:8px}
 .bmtab .num{white-space:nowrap}
+/* v0.67 · etiquetes d'espai */
+.lab.bmlab{background:rgba(14,17,22,.78);color:#E7EAEE;border:1px solid rgba(255,255,255,.14);border-radius:5px;padding:1px 6px;font-size:11px;line-height:1.35;text-align:center}
+.lab.bmlab i{display:block;font-style:normal;color:#D6FB41;font-family:var(--mono);font-size:10px}
+.lab.bmlab.sel{border-color:#fff;box-shadow:0 0 0 1px #fff}
 
 </style></head><body>
 <header>
-  <div class="brand"><svg class="ico-house" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#111318"/><polygon points="110,250 250,250 250,110 110,170" fill="#D7F74A"/><polygon points="262,250 402,250 402,170 262,110" fill="#FF2DCB"/><rect x="110" y="262" width="140" height="140" fill="#00E5FF"/><rect x="262" y="262" width="140" height="140" fill="#FFE100"/></svg><span>GUAITA<small>BIMup</small></span></div>
-  <button class="ver" id="verTag" title="Quant a guaitaBIMup"></button>
+  <div class="brand"><svg class="ico-house" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#111318"/><polygon points="110,250 250,250 250,110 110,170" fill="#D7F74A"/><polygon points="262,250 402,250 402,170 262,110" fill="#FF2DCB"/><rect x="110" y="262" width="140" height="140" fill="#00E5FF"/><rect x="262" y="262" width="140" height="140" fill="#FFE100"/></svg><span>GUAITA<small>BIMup·ESPAI</small></span></div>
+  <button class="ver" id="verTag" title="Quant a guaitaBIMup Espai"></button>
   <nav id="menubar"></nav>
   <div class="sp"></div>
   <div id="fileInfo"><span class="dot"></span><span id="fileName">sense-títol.json</span><span id="fileState"></span></div>
@@ -416,7 +420,7 @@ kbd{font-family:var(--mono);font-size:11px;background:var(--panel-3);border:1px 
   <span class="mono dim" id="stInfo"></span>
   <label for="vcb" class="lbl" id="vcbLabel">Mesures</label>
   <input id="vcb" type="text" autocomplete="off" spellcheck="false">
-  <button class="sbs" id="sbsSig" title="Quant a guaitaBIMup">© SBS BIM Consulting · Jordi Subirós · AGPL-3.0</button>
+  <button class="sbs" id="sbsSig" title="Quant a guaitaBIMup Espai">© SBS BIM Consulting · Jordi Subirós · AGPL-3.0</button>
 </footer>
 <div id="dlg"><div class="box" id="dlgBox"></div></div>
 <input type="file" id="fileInput" accept=".json,.skp,application/json" style="display:none">
@@ -5843,7 +5847,8 @@ const BM = (() => {
    inferència i selecció de punts.
    ============================================================ */
 'use strict';
-const VERSION = '0.66.1';
+const VERSION = '0.67.0';
+const APPNAME = 'guaitaBIMup Espai'; /* v0.67 · nom visible (internament continua sent guaitaBIMup) */
 const V = K.V;
 const $ = id => document.getElementById(id);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -6439,6 +6444,7 @@ function selectEntity(en, mode) {
 
 /* ---------- ordres ---------- */
 function doDelete() {
+  if (!selCount() && S.bmSel && S.bmSel.size && typeof bmCellsDelete === 'function') { bmCellsDelete(); return; } /* v0.67 · Supr esborra els espais seleccionats */
   if (!selCount() && !S.selAnn.dims.size && !S.selAnn.texts.size) return; pushUndo('esborrar'); const { c } = ctxInfo(); delSelAnn();
   for (const id of S.sel.groups) c.groups.delete(id);
   for (const id of S.sel.faces) K.removeFace(c, id);
@@ -6507,6 +6513,8 @@ TOOLS.select = {
     }
     const an = pickAnn(mx, my); if (an) { selAnnOp(an, selMode(ev)); return; }
     const en = pickEntity(mx, my);
+    if (!en && !S.ctx.length && typeof bmPickCell === 'function') { const cid = bmPickCell(mx, my); if (cid != null) { if (selMode(ev) === 'replace') clearSel(); bmSelCell(cid, selMode(ev)); refreshSel(); return; } }
+    if (S.bmSel && S.bmSel.size && selMode(ev) === 'replace') { S.bmSel.clear(); bmRender(); renderTray(); }
     if (en && en.type === 'outside') { exitCtx(); return; }
     if (confirmTab(selMode(ev))) return;
     if (ev.detail >= 3 && en && en.type !== 'outside') { tripleSel(en, selMode(ev)); return; }
@@ -6514,6 +6522,7 @@ TOOLS.select = {
   },
   dbl(ev, mx, my) {
     const en = pickEntity(mx, my);
+    if (!en && !S.ctx.length && typeof bmPickCell === 'function') { const cid = bmPickCell(mx, my); if (cid != null) { bmCellEdit(cid); return; } }
     if (!en || en.type === 'outside') { exitCtx(); return; }
     if (en.type === 'group') { S.ctx.push(en.id); clearSel(); refreshAll(); return; }
     if (en.type === 'face') { const { c } = ctxInfo(), f = c.faces.get(en.id); clearSel(); S.sel.faces.add(f.id); for (const l of [f.loop, ...f.holes]) for (let i = 0; i < l.length; i++) { const e = K.edgeBetween(c, l[i], l[(i + 1) % l.length]); if (e) S.sel.edges.add(e.id); } refreshSel(); }
@@ -12515,7 +12524,7 @@ function docSheet(keys, opt) {
     txt(x0 + 2, y0 + 29.5, T.project || baseName(), 3.2); txt(x0 + 2, y0 + 20.5, T.title || opt.title || '', 3.6);
     txt(x0 + 2, y0 + 11.5, 'Escala ' + (new Set(items.map(d => d.N)).size === 1 ? '1:' + items[0].N : 'indicada') + '   ·   ' + fmtP[0] + '   ·   ' + (T.date || new Date().toISOString().slice(0, 10)), 2.4);
     txt(x0 + 2, y0 + 2.5, (T.author || '') + (T.firm ? '   ·   ' + T.firm : ''), 2.2); txt(x0 + 98, y0 + 11.5, 'Núm.', 2); txt(x0 + 98, y0 + 3, T.num || '—', 5); }
-    txt(mg + 3, mg + 2.5, 'guaitaBIMup ' + VERSION, 1.8, '#666666');
+    txt(mg + 3, mg + 2.5, APPNAME + ' ' + VERSION, 1.8, '#666666');
   } else {
   for (const [a, b, c, d2] of [[mg, mg, Wp - mg, mg], [Wp - mg, mg, Wp - mg, Hp - mg], [Wp - mg, Hp - mg, mg, Hp - mg], [mg, Hp - mg, mg, mg], [mg, mg + tb, Wp - mg, mg + tb]]) line(a, b, c, d2, 0.35, '#000000', 'G-MARC');
   P.push({ t: 't', x: mg + 3, y: mg + 4, s: baseName() + '  ·  ' + (opt.title || (items.length > 1 ? 'Làmina multivista' : items[0].name)) + '  ·  Escala ' + (new Set(items.map(d => d.N)).size === 1 ? '1:' + items[0].N : 'a cada vista') + '  ·  ' + fmtP[0] + '  ·  ' + new Date().toISOString().slice(0, 10) + '  ·  guaitaBIMup ' + VERSION + ' · SBS BIM Consulting', h: 3, col: '#000000', layer: 'G-MARC' });
@@ -12593,7 +12602,7 @@ function tbData(D, items, fmtP, W, H) {
   for (const [k, v] of Object.entries(P)) if (k !== 'logo' && k !== 'extra') o['projecte.' + k] = v; for (const [k, v] of (P.extra || [])) if (k) o['projecte.' + k] = v;
   for (const [k, v] of Object.entries(Sh)) if (typeof v !== 'object') o['planol.' + k] = v;
   o['planol.escala'] = sc; o['planol.full'] = fmtP ? fmtP[0] + ' (' + Math.round(W) + '×' + Math.round(H) + ')' : ''; o['planol.format'] = fmtP ? fmtP[0] : '';
-  if (!o['planol.data']) o['planol.data'] = new Date().toISOString().slice(0, 10); o['app'] = 'guaitaBIMup ' + VERSION; o._logo = P.logo || null; o._N = items && items.length ? items[0].N : 100; return o;
+  if (!o['planol.data']) o['planol.data'] = new Date().toISOString().slice(0, 10); o['app'] = APPNAME + ' ' + VERSION; o._logo = P.logo || null; o._N = items && items.length ? items[0].N : 100; return o;
 }
 const tbText = (s, D) => String(s || '').replace(/\{([\w.]+)\}/g, (m, k) => D[k] != null && D[k] !== '' ? String(D[k]) : '');
 /* items en mm locals (origen a baix a l'esquerra del bloc) → primitives */
@@ -13041,12 +13050,12 @@ function bmRing3(r, z, mat) {
 const matBmEnv = new THREE.MeshBasicMaterial({ color: BMCOL.env, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
 const matBmEnvL = new THREE.LineBasicMaterial({ color: BMCOL.env, transparent: true, opacity: 0.55 });
 /* prisma translúcid d'un multipolígon entre z0 i z1 */
-function bmPrism(mp, z0, z1, mat, matL) {
+function bmPrism(mp, z0, z1, mat, matL, cellId) {
   for (const pc of BM.pieces(mp)) {
     const sh = new THREE.Shape(pc.outer.map(p => new THREE.Vector2(p[0], p[1])));
     for (const h of pc.holes) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
     const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.01, z1 - z0), bevelEnabled: false }); g.translate(0, 0, z0);
-    const m = new THREE.Mesh(g, mat); m.renderOrder = 2; m.userData.bm = 1; gBM.add(m);
+    const m = new THREE.Mesh(g, mat); m.renderOrder = 2; m.userData.bm = 1; if (cellId != null) m.userData.cell = cellId; gBM.add(m);
     if (matL) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), matL); gBM.add(e); }
   }
 }
@@ -13069,6 +13078,7 @@ function bmRender() {
   if (S.show.bmEnv !== false) for (const l of BM.floorLevels(bmLv())) { if (l.hidden) continue; const mp = BM.envOf(bm, l.id); if (mp.length) bmPrism(mp, l.elev, bmLvTop(l), matBmEnv, matBmEnvL); }
   BM_ERR = new Set(); try { for (const x of bmEvaluate()) if (x.lvl === 'err') x.ids.forEach(id => BM_ERR.add(id)); } catch (e) { }
   if (S.show.bmCells !== false) for (const c of bm.cells) bmRenderCell(c);
+  if (typeof LABELS !== 'undefined') { const box = $('labels'); box.querySelectorAll('.bmlab').forEach(x => x.remove()); LABELS = LABELS.filter(x => !x.el.classList.contains('bmlab')); bmLabels(); }
 }
 let BM_ERR = new Set();
 
@@ -13098,7 +13108,7 @@ function bmCellVolume(c) { const [z0, z1] = bmCellZ(c); return bmCellPieces(c).r
 function bmRenderCell(c) {
   const [z0, z1] = bmCellZ(c), sel = S.bmSel.has(c.id), [m, ml0] = bmCellMat(bmFnColor(c.fn || c.name), sel), g = 0.03, ml = BM_ERR.has(c.id) && !sel ? matBmErr : ml0;
   for (const pc of bmCellPieces(c)) {
-    if (!pc.plane) { bmPrism([pc.outer].concat(pc.holes), z0 + g, z1 - g, m, ml); continue; }
+    if (!pc.plane) { bmPrism([pc.outer].concat(pc.holes), z0 + g, z1 - g, m, ml, c.id); continue; }
     /* prisma amb la tapa sobre el pla de la coberta */
     const zt = p => Math.max(z0 + 2 * g, BM.planeZ(pc.plane, p) - g), pos = [], add = (a, b, cc) => pos.push(...a, ...b, ...cc);
     const sh = new THREE.Shape(pc.outer.map(p => new THREE.Vector2(p[0], p[1]))); for (const h of pc.holes) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
@@ -13107,9 +13117,34 @@ function bmRenderCell(c) {
     tg.dispose();
     for (const ring of [pc.outer].concat(pc.holes)) for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; add([a[0], a[1], z0 + g], [b[0], b[1], z0 + g], [b[0], b[1], zt(b)]); add([a[0], a[1], z0 + g], [b[0], b[1], zt(b)], [a[0], a[1], zt(a)]); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 3; gBM.add(mesh); gBM.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), ml));
+    const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 3; mesh.userData.cell = c.id; gBM.add(mesh); gBM.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), ml));
   }
 }
+/* v0.67 · selecció d'espais al 3D (quan el clic no toca geometria del model) i etiquetes */
+const BM_RAY = new THREE.Raycaster();
+function bmPickCell(mx, my) {
+  if (!S.model || !S.model.bm || S.show.bm === false || S.show.bmCells === false) return null;
+  const r = mouseRay(mx, my); BM_RAY.set(new THREE.Vector3(...r.o), new THREE.Vector3(...r.d));
+  const hs = BM_RAY.intersectObjects(gBM.children.filter(o => o.isMesh && o.userData.cell != null), false);
+  return hs.length ? hs[0].object.userData.cell : null;
+}
+function bmSelCell(id, mode) {
+  if (mode === 'replace' || !mode) S.bmSel = new Set([id]); else if (S.bmSel.has(id) && mode !== 'add') S.bmSel.delete(id); else S.bmSel.add(id);
+  bmRender(); renderTray(); const c = S.model.bm.cells.find(x => x.id === id);
+  if (c) $('stHint').textContent = 'Espai «' + c.name + '» · ' + fmt(BM.cellArea(c), 2) + ' m² · doble clic: edita · Supr: esborra';
+}
+function bmLabels() {
+  const bm = S.model && S.model.bm; if (!bm || S.show.bm === false || S.show.bmCells === false || S.show.bmLabels === false) return;
+  const L = bmLv(), act = S.level, box = $('labels');
+  for (const c of bm.cells) {
+    if (!BM.cellSpan(c, L).includes(act)) continue; let p = BM.centroid(c.pts); if (!BM.pip(p, c.pts)) p = bmInnerPoint(c.pts);
+    const z = bmCellZ(c)[0] + 0.15, d = el('div', 'lab bmlab' + (S.bmSel.has(c.id) ? ' sel' : ''), esc(c.name) + '<i>' + fmt(BM.cellArea(c), 2) + ' m²</i>');
+    box.appendChild(d); LABELS.push({ el: d, p: [p[0], p[1], z] });
+  }
+  updLabels();
+}
+function bmInnerPoint(r) { const b = BM.bbox([r]), y = (b[1] + b[3]) / 2, xs = []; for (let i = 0; i < r.length; i++) { const a = r[i], q = r[(i + 1) % r.length]; if ((a[1] > y) !== (q[1] > y)) xs.push(a[0] + (y - a[1]) * (q[0] - a[0]) / (q[1] - a[1])); } xs.sort((u, v) => u - v); return xs.length >= 2 ? [(xs[0] + xs[1]) / 2, y] : r[0]; }
+if (typeof rebuildAnnot === 'function') { const _rbA = rebuildAnnot; rebuildAnnot = function () { _rbA.apply(this, arguments); bmLabels(); }; }
 function bmSelCells() { const bm = bmEnsure(); return bm.cells.filter(c => S.bmSel.has(c.id)); }
 function bmNextName(bm) { let n = bm.cells.length + 1; while (bm.cells.some(c => c.name === 'Espai ' + n)) n++; return 'Espai ' + n; }
 /* cara(es) horitzontal(s) seleccionada(es) → espai(s) al nivell de treball, amb encaix */
@@ -13522,7 +13557,7 @@ function bmEnvTable(bm) {
 function bmMenu() {
   return [{ l: 'Estructurador…', f: bmStructDlg }, { l: 'Parcel·la', sub: [{ l: 'Des de la cara seleccionada', f: bmSiteFromSel }, { l: 'Importa GML del Cadastre…', f: bmImportGML }] }, { l: 'Importa paràmetres urbanístics (JSON)…', f: bmImportUrb }, { l: 'Genera nivells i eixos', f: bmGenerateStructure }, { sep: 1 },
     { l: 'Envolvent', sub: [{ l: 'Afegeix la cara seleccionada (nivell de treball)', f: () => bmEnvOp('add') }, { l: 'Resta la cara seleccionada (nivell de treball)', f: () => bmEnvOp('sub') }, { l: 'Substitueix per la cara seleccionada', f: () => bmEnvOp('set') }, { l: 'Buida el nivell de treball', f: () => bmEnvOp('clear') }, { l: 'Torna a l’envolvent automàtica', f: () => bmEnvOp('reset') }, { sep: 1 }, { l: 'Copia als nivells superiors', f: bmEnvCopyUp }, { l: 'Importa volumetria (JSON / GeoJSON)…', f: bmImportEnv }, { sep: 1 }, { l: 'Mostra l’envolvent', f: () => { S.show.bmEnv = S.show.bmEnv === false; refreshAll(); }, ck: () => S.show.bmEnv !== false }] }, { sep: 1 },
-    { l: 'Espais', sub: [{ l: 'Converteix la cara seleccionada en espai', f: () => bmCellFromSel() }, { l: 'Divideix espais amb les línies seleccionades', f: bmCellsSplitSel }, { l: 'Uneix els espais seleccionats', f: bmCellsMerge }, { l: 'Doble alçada (activa/desactiva)', f: bmCellDouble }, { l: 'Edita l’espai seleccionat…', f: () => { const c = bmSelCells()[0]; if (c) bmCellEdit(c.id); else toast('Selecciona un espai al panell Projecte'); } }, { l: 'Esborra els espais seleccionats', f: bmCellsDelete }, { sep: 1 }, { l: 'Mostra els espais', f: () => { S.show.bmCells = S.show.bmCells === false; refreshAll(); }, ck: () => S.show.bmCells !== false }] }, { sep: 1 },
+    { l: 'Espais', sub: [{ l: 'Converteix la cara seleccionada en espai', f: () => bmCellFromSel() }, { l: 'Divideix espais amb les línies seleccionades', f: bmCellsSplitSel }, { l: 'Uneix els espais seleccionats', f: bmCellsMerge }, { l: 'Doble alçada (activa/desactiva)', f: bmCellDouble }, { l: 'Edita l’espai seleccionat…', f: () => { const c = bmSelCells()[0]; if (c) bmCellEdit(c.id); else toast('Selecciona un espai al panell Projecte'); } }, { l: 'Esborra els espais seleccionats', f: bmCellsDelete }, { sep: 1 }, { l: 'Mostra els espais', f: () => { S.show.bmCells = S.show.bmCells === false; refreshAll(); }, ck: () => S.show.bmCells !== false }, { l: 'Mostra les etiquetes d’espai', f: () => { S.show.bmLabels = S.show.bmLabels === false; refreshAll(); }, ck: () => S.show.bmLabels !== false }] }, { sep: 1 },
     { l: 'Programa', sub: [{ l: 'Importa programa de necessitats (CSV)…', f: bmImportCSV }, { l: 'Programa i graf de relacions…', f: bmProgDlg }, { l: 'Genera esbós d’espais (tots els nivells)', f: () => bmSketch() }, { l: 'Genera esbós al nivell de treball', f: () => bmSketch(S.level) }, { l: 'Vincula espais pel nom', f: bmProgAssignByName }] }, { sep: 1 },
     { l: 'Construcció', sub: [{ l: 'Genera murs', f: () => bmGenToggle('walls'), ck: () => S.model.bm && S.model.bm.gen.walls }, { l: 'Genera forjats', f: () => bmGenToggle('slabs'), ck: () => S.model.bm && S.model.bm.gen.slabs }, { l: 'Genera pilars als eixos', f: () => bmGenToggle('cols'), ck: () => S.model.bm && S.model.bm.gen.cols }, { sep: 1 }, { l: 'Tipus constructius per defecte…', f: bmTypesDlg }, { l: 'Deixa oberta la cara (murs seleccionats)', f: bmFaceOff }, { l: 'Gruix de la cara (murs seleccionats)…', f: bmFaceThick }, { l: 'Esborra les excepcions de cara', f: bmFaceReset }] }, { sep: 1 },
     { l: 'Avaluació', sub: [{ l: 'Ajusta els espais seleccionats als eixos', f: () => bmSnapGrids(false) }, { l: 'Ajusta tots els espais als eixos', f: () => bmSnapGrids(true) }, { l: 'Mostra l’avaluació', f: () => { LAY.act[tabColOf('prj')] = 'prj'; laySave(); renderTray(); } }] }, { sep: 1 },
@@ -13956,7 +13991,7 @@ function scenesPanel(b) {
 function scenesPanelOld(b) { S.model.views.forEach(v => { const r = el('div', 'row', '<span class="gw">' + esc(v.name) + '</span>'); const o = el('button', 'btn sm', 'Obre'); o.onclick = () => openView('scene:' + v.id); const x = el('button', 'x', '✕'); x.onclick = () => { pushUndo(); S.model.views = S.model.views.filter(y => y !== v); closeTab('scene:' + v.id); refreshAll(); }; r.appendChild(o); r.appendChild(x); b.appendChild(r); }); }
 
 /* ---------- estat, pestanyes i sincronització ---------- */
-function updFileInfo() { $('fileName').textContent = S.fileName; $('fileState').textContent = S.dirty ? 'sense desar' : ''; $('fileInfo').classList.toggle('dirty', S.dirty); document.title = (S.dirty ? '• ' : '') + S.fileName + ' — guaitaBIMup ' + VERSION; }
+function updFileInfo() { $('fileName').textContent = S.fileName; $('fileState').textContent = S.dirty ? 'sense desar' : ''; $('fileInfo').classList.toggle('dirty', S.dirty); document.title = (S.dirty ? '• ' : '') + S.fileName + ' — ' + APPNAME + ' ' + VERSION; }
 function syncUI() {
   document.querySelectorAll('.tb[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === S.tool));
   const i = TOOLINFO[S.tool]; $('stTool').textContent = S.boolPend ? 'BOOLEANA · ' + BOOL_NAMES[S.boolPend] : (i ? i[0] : S.tool); $('stHint').textContent = S.boolPend ? 'Selecciona A i B, després Enter · Esc cancel·la' : (i ? i[2] : '');
@@ -14020,7 +14055,7 @@ window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault()
 /* ---------- diàlegs ---------- */
 function dlg(html) { $('dlgBox').innerHTML = html + '<div style="text-align:right"><button class="btn acc" id="dlgOk">Tanca</button></div>'; $('dlg').classList.add('show'); $('dlgOk').onclick = () => $('dlg').classList.remove('show'); }
 $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').classList.remove('show'); };
-function aboutDlg() { dlg('<h3>guaitaBIMup ' + VERSION + '</h3><p>Modelador 3D tipus SketchUp de la suite Guaita Apps, amb nivells, eixos de pilars, classificació IFC i projeccions cònica, axonomètrica, cavallera i militar.</p><p>© SBS BiM Consulting, Jordi Subirós · Llicència AGPL-3.0-only.<br>Inclou Three.js (MIT) © 2010–2023 three.js authors.</p>'); }
+function aboutDlg() { dlg('<h3>' + APPNAME + ' ' + VERSION + '</h3><p>Modelador BIM de la suite Guaita Apps que parteix dels espais (B-model): estructurador, envolvent, espais del programa de necessitats i construcció derivada. Evolució de guaitaBIMup, amb nivells, eixos de pilars, classificació IFC i projeccions cònica, axonomètrica, cavallera i militar.</p><p>© SBS BiM Consulting, Jordi Subirós · Llicència AGPL-3.0-only.<br>Inclou Three.js (MIT) © 2010–2023 three.js authors, OpenSKP (MIT) i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010–2023.</p>'); }
 
 /* ---------- teclat ---------- */
 let seq = '', seqT = null;

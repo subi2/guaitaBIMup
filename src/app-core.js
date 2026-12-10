@@ -5,7 +5,8 @@
    inferència i selecció de punts.
    ============================================================ */
 'use strict';
-const VERSION = '0.66.1';
+const VERSION = '0.67.0';
+const APPNAME = 'guaitaBIMup Espai'; /* v0.67 · nom visible (internament continua sent guaitaBIMup) */
 const V = K.V;
 const $ = id => document.getElementById(id);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }

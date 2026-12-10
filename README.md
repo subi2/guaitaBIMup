@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (c) 2026 subi2 i col·laboradors de guaitaBIMup -->
 
-# guaitaBIMup
+# guaitaBIMup Espai
+
+> Evolució de **guaitaBIMup** des de la v0.67: el nom visible canvia; el repositori, el format `.gbup.json` i les dades desades al navegador són els mateixos. / Evolution of **guaitaBIMup** since v0.67: only the visible name changes.
 
 > **⚠️ Versió Alpha.** En desenvolupament: pot tenir errors i canviar sense avís. Fes còpies de seguretat dels models. / **⚠️ Alpha version.** Under development: may contain bugs and change without notice. Back up your models.
 

@@ -6,7 +6,8 @@ VER = sys.argv[1] if len(sys.argv) > 1 else '0.65.0'
 res = {"ok": 0, "fail": 0}
 def chk(c, m):
     res["ok" if c else "fail"] += 1; print(("OK  " if c else "FAIL") + " " + m)
-URL = "file:///home/claude/g3d/out/guaitaBIMup_v%s.html" % VER
+FN = "guaitaBIMup-espai_v" if tuple(map(int, VER.split("."))) >= (0, 67, 0) else "guaitaBIMup_v"
+URL = "file:///home/claude/g3d/out/%s%s.html" % (FN, VER)
 SETUP = """(()=>{const bm=S.model.bm;bm.site.pts=[[0,0],[12,0],[12,10],[0,10]];bm.site.front=0;Object.assign(bm.urb,{amr:7,plantes:2,recF:0,recP:0,recL:0});Object.assign(bm.str,{span:6,h0:3,h:3});bmGenerateStructure();
  const L=S.model.levels[0].id;[[0,0],[6,0],[0,5],[6,5]].forEach(([x,y],i)=>bm.cells.push(BM.newCell(bm,{name:'E'+i,fn:'F'+i,lv:L,pts:[[x,y],[x+6,y],[x+6,y+5],[x,y+5]]})));refreshAll();})()"""
 GEN = "S.model.bm.gen.walls=%s;S.model.bm.gen.slabs=%s;S.model.bm.gen.cols=%s;refreshAll();0"

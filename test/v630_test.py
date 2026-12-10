@@ -6,7 +6,8 @@ VER = sys.argv[1] if len(sys.argv) > 1 else '0.63.0'
 res = {"ok": 0, "fail": 0}
 def chk(c, m):
     res["ok" if c else "fail"] += 1; print(("OK  " if c else "FAIL") + " " + m)
-URL = "file:///home/claude/g3d/out/guaitaBIMup_v%s.html" % VER
+FN = "guaitaBIMup-espai_v" if tuple(map(int, VER.split("."))) >= (0, 67, 0) else "guaitaBIMup_v"
+URL = "file:///home/claude/g3d/out/%s%s.html" % (FN, VER)
 SITE = """(()=>{const bm=S.model.bm;bm.site.pts=[[0,0],[20,0],[20,30],[0,30]];bm.site.front=0;Object.assign(bm.urb,{amr:13.5,plantes:3,recF:0,recP:0,recL:0});Object.assign(bm.str,{span:5,h0:3,h:3});bmGenerateStructure();setLevel(S.model.levels[0].id);})()"""
 FACE = """([x,y,w,h,z])=>{const r=K.addPolyline(S.model,S.model.root,[[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]],true);clearSel();S.sel.faces.add(r.faces.find(f=>Math.abs(f.n[2])>0.99).id);return r.faces.length}"""
 with sync_playwright() as p:
