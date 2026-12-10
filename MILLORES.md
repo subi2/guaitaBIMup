@@ -1,6 +1,6 @@
 # guaitaBIMup — document de millores (només pendents)
 
-Actualitzat a la v0.66.0. El que ja s'ha fet es treu d'aquí.
+Actualitzat a la v0.66.1. El que ja s'ha fet es treu d'aquí.
 
 ## Projecte (B-model) · pendents després de v0.66.0
 
@@ -14,6 +14,8 @@ Actualitzat a la v0.66.0. El que ja s'ha fet es treu d'aquí.
 - [ ] **IfcRelSpaceBoundary** a l'IFC a partir de les cares de la topologia.
 - [ ] **Esbós automàtic:** les desviacions de superfície poden arribar al 40–50 % en espais petits quan els talls s'ajusten als eixos; provar talls lliures + ajust posterior.
 - [ ] **Eixos girats que no són paral·lels després de moure'ls:** els espais només segueixen desplaçaments paral·lels.
+- [ ] **Doble alçada que neix més avall:** `cellDouble` només retalla els espais que comencen dins del rang; els que hi entren des de baix es marquen com a solapament a l'avaluació.
+- [ ] **Excepcions de cara (gruix, oberta):** la clau és geomètrica (nivell, espais i extrems al mm); si es mou la cara, l'excepció es perd (no s'aplica a una altra cara). Les portes i finestres es reallotgen al mur que solapa l'antic o queden lliures.
 
 ## Interfície i caseta de vistes (Views House)
 

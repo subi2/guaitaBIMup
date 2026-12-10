@@ -20,6 +20,10 @@ function bmSync() {
   const sig = JSON.stringify([bm.site.pts, bm.site.front, bm.urb, bm.str.h, S.model.levels.map(l => [l.id, l.elev, l.role])]);
   if (sig !== BM_ENV_SIG || !Object.keys(bm.env).length) { BM_ENV_SIG = sig; bm.env = bm.site.pts ? BM.envDefault(bm, bmLv()) : {}; }
   for (const k of Object.keys(bm.envMan || {})) if (!S.model.levels.some(l => String(l.id) === String(k))) delete bm.envMan[k];
+  /* espais amb nivells que ja no existeixen o amb el cap per sota de la base */
+  const LV = S.model.levels;
+  bm.cells = bm.cells.filter(c => LV.some(l => l.id === c.lv));
+  for (const c of bm.cells) if (c.lvTop != null) { const b = LV.find(l => l.id === c.lv), t = LV.find(l => l.id === c.lvTop); if (!t || t.elev <= b.elev + 1e-6) c.lvTop = null; }
   bmGridFollow();
   bmBuildSync();
 }
@@ -66,14 +70,15 @@ function bmBox() {
   if (!rings.length) return null; const b = BM.bbox(rings); return { min: [b[0], b[1], 0], max: [b[2], b[3], Math.max(z1, 0.1)] };
 }
 function bmLvTop(l) { const n = BM.nextLv(bmLv(), l.id); return n ? n.elev : l.elev + (+S.model.bm.str.h || 3); }
+let BM_EVAL = null, BM_ROOFS = null, BM_FNS = null;
 function bmRender() {
-  disposeGroup(gBM); const bm = S.model && S.model.bm; if (!bm || S.show.bm === false) return;
+  disposeGroup(gBM); BM_EVAL = null; BM_ROOFS = null; BM_FNS = null; const bm = S.model && S.model.bm; if (!bm || S.show.bm === false) return;
   if (bm.site.pts && bm.site.pts.length > 2) {
     bmRing3(bm.site.pts, 0.01, matBmSite);
     for (const r of BM.buildable(bm.site.pts, bm.urb, bm.site.front)) bmRing3(r, 0.02, matBmBuild);
   }
   if (S.show.bmEnv !== false) for (const l of BM.floorLevels(bmLv())) { if (l.hidden) continue; const mp = BM.envOf(bm, l.id); if (mp.length) bmPrism(mp, l.elev, bmLvTop(l), matBmEnv, matBmEnvL); }
-  BM_ERR = new Set(); try { for (const x of BM.evaluate(bm, bmLv(), [])) if (x.lvl === 'err') x.ids.forEach(id => BM_ERR.add(id)); } catch (e) { }
+  BM_ERR = new Set(); try { for (const x of bmEvaluate()) if (x.lvl === 'err') x.ids.forEach(id => BM_ERR.add(id)); } catch (e) { }
   if (S.show.bmCells !== false) for (const c of bm.cells) bmRenderCell(c);
 }
 let BM_ERR = new Set();
@@ -84,20 +89,21 @@ const BM_FN_COLS = ['#D7F74A', '#FF2DCB', '#00E5FF', '#FFE100', '#FF8A3D', '#8C7
 /* colors per funció: per ordre d'aparició al programa i als espais (sense col·lisions fins a 10 funcions) */
 function bmFnColor(fn) {
   const bm = S.model && S.model.bm, k = String(fn || '—').toLowerCase();
-  if (bm) { const seen = []; for (const x of bm.prog.rows.map(r => r.fn || r.name).concat(bm.cells.map(c => c.fn || c.name))) { const t = String(x || '—').toLowerCase(); if (!seen.includes(t)) seen.push(t); } const i = seen.indexOf(k); if (i >= 0) return BM_FN_COLS[i % BM_FN_COLS.length]; }
+  if (bm) { if (!BM_FNS) { BM_FNS = new Map(); for (const x of bm.prog.rows.map(r => r.fn || r.name).concat(bm.cells.map(c => c.fn || c.name))) { const t = String(x || '—').toLowerCase(); if (!BM_FNS.has(t)) BM_FNS.set(t, BM_FNS.size); } } const i = BM_FNS.get(k); if (i != null) return BM_FN_COLS[i % BM_FN_COLS.length]; }
   let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return BM_FN_COLS[h % BM_FN_COLS.length];
 }
 const BM_MATS = new Map(), matBmErr = new THREE.LineBasicMaterial({ color: 0xFF5E5E });
 function bmCellMat(col, sel) { const k = col + sel; if (!BM_MATS.has(k)) BM_MATS.set(k, [new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: sel ? 0.55 : 0.28, depthWrite: false, side: THREE.DoubleSide }), new THREE.LineBasicMaterial({ color: sel ? 0xffffff : col, transparent: true, opacity: sel ? 1 : 0.8 })]); return BM_MATS.get(k); }
 function bmCellZ(c) { const L = bmLv(), b = L.find(l => l.id === c.lv), t = BM.cellTop(c, L); const z0 = b ? b.elev : 0; return [z0, t ? t.elev : z0 + (+S.model.bm.str.h || 3)]; }
 /* plans de la cara inferior de les cobertes que neixen al nivell de cap de la cel·la */
-function bmRoofPlanes(c) {
-  const t = BM.cellTop(c, bmLv()); if (!t) return []; const out = [];
-  eachContainer(S.model.root, [0, 0, 0], (cc, off) => { for (const g of cc.groups.values()) { if (!g.par || g.par.type !== 'roof' || g.par.lv !== t.id) continue;
-    const o = V.add(off, g.t || [0, 0, 0]);
+function bmRoofCollect() { /* plans per nivell, un cop per refresc */
+  const m = new Map();
+  eachContainer(S.model.root, [0, 0, 0], (cc, off) => { for (const g of cc.groups.values()) { if (!g.par || g.par.type !== 'roof') continue;
+    const o = V.add(off, g.t || [0, 0, 0]), out = m.get(g.par.lv) || []; m.set(g.par.lv, out);
     for (const f of g.faces.values()) { if (f.n[2] > -0.05) continue; const p = V.add(g.verts.get(f.loop[0]).p, o), pl = BM.planeFromFace(f.n, p); if (pl && !out.some(q => Math.abs(q.a - pl.a) < 1e-6 && Math.abs(q.b - pl.b) < 1e-6 && Math.abs(q.c - pl.c) < 1e-4)) out.push(pl); } } });
-  return out;
+  return m;
 }
+function bmRoofPlanes(c) { const t = BM.cellTop(c, bmLv()); if (!t) return []; if (!BM_ROOFS) BM_ROOFS = bmRoofCollect(); return BM_ROOFS.get(t.id) || []; }
 function bmCellPieces(c) { return BM.roofPieces(BM.cellMP(c), bmRoofPlanes(c)); }
 function bmCellVolume(c) { const [z0, z1] = bmCellZ(c); return bmCellPieces(c).reduce((s, p) => s + BM.pieceVolume(p, z0, z1), 0); }
 function bmRenderCell(c) {
@@ -166,7 +172,13 @@ function bmCellEdit(id) {
   dlg('<h3>Espai</h3><label class="bmf"><span>Nom</span><input type="text" id="bcN" value="' + esc(c.name) + '" style="grid-column:2/4"></label><label class="bmf"><span>Funció</span><input type="text" id="bcF" list="bcFl" value="' + esc(c.fn || '') + '" style="grid-column:2/4"><datalist id="bcFl">' + fns.map(f => '<option value="' + esc(f) + '">').join('') + '</datalist></label>' +
     '<label class="bmf"><span>Nivell de base</span><select id="bcL">' + lvO(c.lv) + '</select></label><label class="bmf"><span>Nivell de cap (dobles alçades)</span><select id="bcT">' + lvO(c.lvTop, 'Immediat superior') + '</select></label>' +
     '<label class="bmf"><span>Programa</span><select id="bcP">' + prog + '</select></label>' + kv([['Superfície', bmArea(BM.cellArea(c))], ['Volum', fmt(bmCellVolume(c), 2) + ' m³']]) + '<div class="bmbtns"><button class="btn acc" id="bcOk">Aplica</button></div>');
-  $('bcOk').onclick = () => { pushUndo(); c.name = $('bcN').value.trim() || c.name; c.fn = $('bcF').value.trim(); c.lv = +$('bcL').value; const t = $('bcT').value; if (t === '' || +t === c.lv) c.lvTop = null; else BM.cellDouble(bm, c.id, +t, bmLv()); c.prog = $('bcP').value ? +$('bcP').value : null; $('dlg').classList.remove('show'); refreshAll(); };
+  $('bcOk').onclick = () => {
+    const nl = +$('bcL').value, t = $('bcT').value, Lb = bmLv().find(l => l.id === nl), Lt = t === '' ? null : bmLv().find(l => l.id === +t);
+    if (Lt && Lt.elev <= Lb.elev + 1e-6) { toast('El nivell de cap ha de ser per sobre del de base'); return; }
+    pushUndo(); c.name = $('bcN').value.trim() || c.name; c.fn = $('bcF').value.trim(); c.prog = $('bcP').value ? +$('bcP').value : null;
+    if (nl !== c.lv) { bm.cells.splice(bm.cells.indexOf(c), 1); c.lv = nl; c.lvTop = null; BM.cellAdd(bm, c, bmLv()); } /* canvi de nivell: torna a encaixar */
+    if (!Lt) c.lvTop = null; else if (Lt.id !== c.lvTop) BM.cellDouble(bm, c.id, Lt.id, bmLv());
+    $('dlg').classList.remove('show'); refreshAll(); };
 }
 function bmCellsTable(bm) {
   const l = bmActLv(), L = bmLv(); if (!l) return '<p class="dim">Tria un nivell de planta.</p>';
@@ -224,9 +236,15 @@ function bmFrontAngle(bm) {
 function bmGridAngle(bm) { return bm.str.rot != null && isFinite(bm.str.rot) ? bm.str.rot : bmFrontAngle(bm); }
 function bmGenerateStructure() {
   const bm = bmEnsure(); pushUndo();
-  const gen = BM.levelsFrom(bm.urb, bm.str), L = S.model.levels.slice().sort((a, b) => a.elev - b.elev), kept = [];
-  gen.forEach((g, i) => { let l = L[i]; if (!l) { l = { id: S.model.nid++ }; S.model.levels.push(l); } Object.assign(l, { name: g.name, elev: g.elev, role: g.role, bm: true }); kept.push(l.id); });
-  for (const l of L.slice(gen.length)) { if (!l.bm) continue; if (bmLevelUsed(l.id)) { l.bm = false; continue; } S.model.levels.splice(S.model.levels.indexOf(l), 1); }
+  /* reutilitza només els nivells generats abans (per ordre) o un nivell propi a la mateixa cota; els altres nivells de l'usuari no es toquen */
+  const gen = BM.levelsFrom(bm.urb, bm.str), L = S.model.levels.slice().sort((a, b) => a.elev - b.elev), old = L.filter(l => l.bm), kept = [], used = new Set();
+  gen.forEach((g, i) => {
+    let l = old[i] && !used.has(old[i].id) ? old[i] : L.find(x => !x.bm && !used.has(x.id) && Math.abs(x.elev - g.elev) < 1e-3);
+    if (!l) { l = { id: S.model.nid++ }; S.model.levels.push(l); }
+    const name = !l.bm && l.name && !/^Nivell \d+$/.test(l.name) ? l.name : g.name; used.add(l.id);
+    Object.assign(l, { name, elev: g.elev, role: g.role, bm: true }); kept.push(l.id);
+  });
+  for (const l of old) { if (used.has(l.id)) continue; if (bmLevelUsed(l.id)) { l.bm = false; continue; } S.model.levels.splice(S.model.levels.indexOf(l), 1); }
   S.model.levels.sort((a, b) => a.elev - b.elev);
   S.model.grids = S.model.grids.filter(g => !g.bm);
   const reg = bm.site.pts ? BM.buildable(bm.site.pts, bm.urb, bm.site.front) : [];
@@ -324,7 +342,7 @@ function bmSketch(onlyLv) {
     /* si sobra superfície, una peça «Espai lliure» (circulacions, reserva) evita inflar el programa */
     if (RA > need * 1.05) items.push({ id: -1, area: RA - need });
     for (const pc of BM.sketch(reg, items, bmGridAngle(bm), bmGridLines(), Math.min(0.8, (+bm.str.span || 6) / 6))) {
-      const r = rows.find(x => x.id === pc.item.id), c = r ? BM.newCell(bm, { name: r.name, fn: r.fn, lv: lid, pts: pc.outer, prog: r.id }) : BM.newCell(bm, { name: 'Espai lliure', fn: 'Lliure', lv: lid, pts: pc.outer });
+      const r = pc.item && rows.find(x => x.id === pc.item.id), c = r ? BM.newCell(bm, { name: r.name, fn: r.fn, lv: lid, pts: pc.outer, prog: r.id }) : BM.newCell(bm, { name: 'Espai lliure', fn: 'Lliure', lv: lid, pts: pc.outer });
       c.holes = pc.holes.map(BM.cw); c.auto = true; bm.cells.push(c); if (r) made++;
     }
   }
@@ -360,15 +378,19 @@ function bmProgDlg() {
 /* ---------- construcció derivada (v0.65) ----------
    Els murs, forjats i pilars surten de les cares entre espais i dels eixos: són grups paramètrics
    normals (par.bmk = clau de cara) i es regeneren quan canvien espais, nivells, eixos o tipus. */
-let BM_GEN_SIG = '';
+let BM_GEN_SIG = '', BM_GEN_MODEL = null, BM_GEN_KEYS = null;
 function bmGenGroups() { const o = []; for (const g of S.model.root.groups.values()) if (g.par && g.par.bmk) o.push(g); return o; }
 function bmBuildSync(force) {
-  const bm = S.model.bm, on = bm.gen.walls || bm.gen.slabs || bm.gen.cols;
-  if (!on && !bmGenGroups().length) { BM_GEN_SIG = ''; return; }
-  const sig = JSON.stringify([bm.gen, bm.ft, bm.fo, bm.cells.map(c => [c.id, c.lv, c.lvTop, c.pts, c.holes]), S.model.levels.map(l => [l.id, l.elev, l.role]), S.model.grids.map(g => [g.a, g.b]), bm.gen.cols ? Object.keys(bm.env).map(k => BM.envOf(bm, +k)) : 0]);
-  const have = new Set(bmGenGroups().map(g => g.id));
-  if (!force && sig === BM_GEN_SIG && [...have].every(id => S.model.root.groups.has(id))) return;
-  BM_GEN_SIG = sig; bmRegenerate();
+  const bm = S.model.bm, on = bm.gen.walls || bm.gen.slabs || bm.gen.cols, present = bmGenGroups();
+  const roofs = []; for (const g of S.model.root.groups.values()) if (g.par && g.par.type === 'roof') roofs.push([g.par.lv, g.par.pts]);
+  const sig = JSON.stringify([bm.gen, bm.ft, bm.fo, bm.str.h, bm.envMan, roofs, bm.cells.map(c => [c.id, c.lv, c.lvTop, c.pts, c.holes]), S.model.levels.map(l => [l.id, l.elev, l.role]), S.model.grids.map(g => [g.a, g.b]), bm.gen.cols ? Object.keys(bm.env).map(k => BM.envOf(bm, +k)) : 0]);
+  const keys = new Set(present.map(g => g.par.bmk));
+  /* model obert o restaurat (desfer/refer): es confia en el seu estat i no es regenera */
+  if (BM_GEN_MODEL !== S.model) { BM_GEN_MODEL = S.model; BM_GEN_SIG = sig; BM_GEN_KEYS = keys; if (!(on && !present.length)) return; }
+  if (!on && !present.length) { BM_GEN_SIG = sig; BM_GEN_KEYS = keys; return; }
+  const missing = BM_GEN_KEYS && [...BM_GEN_KEYS].some(k => !keys.has(k));
+  if (!force && sig === BM_GEN_SIG && !missing) return;
+  BM_GEN_SIG = sig; bmRegenerate(); BM_GEN_KEYS = new Set(bmGenGroups().map(g => g.par.bmk));
 }
 function bmHoleFree(pc, d) { /* el forjat paramètric no admet forats: es parteix per una recta que passa pel forat */
   if (!pc.holes.length || (d || 0) > 6) return [pc];
@@ -412,7 +434,18 @@ function bmRegenerate() {
       }
     }
   }
-  for (const [g, k] of hosted) { const n = made.get(k); if (n) g.par.host = n.id; else root.groups.delete(g.id); }
+  /* components allotjats: per clau; si la cara ha canviat, al mur nou que solapa el vell; si no n'hi ha, queden lliures */
+  for (const [g, k] of hosted) {
+    let n = made.get(k);
+    if (!n) { const o = old.get(k); if (o) n = [...made.values()].find(w => w.par.type === 'wall' && w.par.lv === o.par.lv && bmSegOverlap(o.par, w.par)); }
+    if (n) g.par.host = n.id; else { delete g.par.host; delete g.par.s; delete g.par.sill; delete g.par.flip; }
+  }
+  for (const id of [...S.sel.groups]) if (!root.groups.has(id)) S.sel.groups.delete(id);
+}
+function bmSegOverlap(p, q) { /* dos murs col·lineals que se solapen més de 5 cm */
+  const d = [p.b[0] - p.a[0], p.b[1] - p.a[1]], L = Math.hypot(d[0], d[1]); if (L < 1e-6) return false; const u = [d[0] / L, d[1] / L];
+  if (BM.distLine(q.a, p.a, p.b) > 1e-3 || BM.distLine(q.b, p.a, p.b) > 1e-3) return false;
+  const s = x => (x[0] - p.a[0]) * u[0] + (x[1] - p.a[1]) * u[1], lo = Math.max(0, Math.min(s(q.a), s(q.b))), hi = Math.min(L, Math.max(s(q.a), s(q.b))); return hi - lo > 0.05;
 }
 function bmLineX(g, h) { const r = [g.b[0] - g.a[0], g.b[1] - g.a[1]], s = [h.b[0] - h.a[0], h.b[1] - h.a[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null; const t = ((h.a[0] - g.a[0]) * s[1] - (h.a[1] - g.a[1]) * s[0]) / den, u = ((h.a[0] - g.a[0]) * r[1] - (h.a[1] - g.a[1]) * r[0]) / den; if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null; return [g.a[0] + r[0] * t, g.a[1] + r[1] * t]; }
 function bmOnSeg(p, a, b) { const d = [b[0] - a[0], b[1] - a[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1, t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / L2; return t >= -1e-6 && t <= 1 + 1e-6; }
@@ -433,7 +466,9 @@ function bmTypesDlg() {
 /* espais per a l'exportació IFC (IfcSpace) */
 function bmSpaceEls() {
   const bm = S.model && S.model.bm; if (!bm || !bm.cells.length) return []; const out = [];
+  BM_ROOFS = null;
   for (const c of bm.cells) {
+    if (!BM.cellSpan(c, bmLv()).length) continue;
     const [z0, z1] = bmCellZ(c), pcs = bmCellPieces(c), faces = [], zt = (pc, p) => pc.plane ? Math.max(z0 + 0.01, BM.planeZ(pc.plane, p)) : z1;
     const edgeKey = (a, b) => [a, b].map(p => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join('|'), cnt = new Map();
     for (const pc of pcs) for (const r of [pc.outer].concat(pc.holes)) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; cnt.set(edgeKey(a, b), 1); }
@@ -451,7 +486,8 @@ function bmSpaceEls() {
 }
 
 /* ---------- avaluació i coherència (v0.66) ---------- */
-function bmEvaluate() { const bm = bmEnsure(); return BM.evaluate(bm, bmLv(), S.model.grids); }
+/* una sola avaluació per refresc (render, panell i clics la comparteixen) */
+function bmEvaluate() { if (!BM_EVAL) BM_EVAL = BM.evaluate(bmEnsure(), bmLv(), S.model.grids); return BM_EVAL; }
 function bmEvalPick(ids) {
   const bm = bmEnsure(), cs = bm.cells.filter(c => ids.includes(c.id)); if (!cs.length) return;
   S.bmSel = new Set(cs.map(c => c.id)); if (!cs.some(c => BM.cellSpan(c, bmLv()).includes(S.level))) setLevel(cs[0].lv); else { bmRender(); renderTray(); }
@@ -491,7 +527,7 @@ function bmPanel(b) {
 function bmEnvTable(bm) {
   const F = BM.floorLevels(bmLv()).slice().reverse(); let tot = 0;
   const rows = F.map(l => { const a = BM.mpArea(BM.envOf(bm, l.id)); tot += a; return '<div class="bmrow' + (l.id === S.level ? ' on' : '') + '" data-lv="' + l.id + '"><b style="background:#FFE100;opacity:' + (a ? 1 : .2) + '"></b><span>' + esc(l.name) + (bm.envMan[l.id] ? ' <span class="dim">· manual</span>' : '') + '</span><em>' + fmt(a, 2) + ' m²</em></div>'; }).join('');
-  const ev = BM.evaluate(bm, bmLv(), []).filter(x => ['edif', 'ocup', 'amr'].includes(x.code));
+  const ev = bmEvaluate().filter(x => ['edif', 'ocup', 'amr'].includes(x.code));
   return '<div class="bmlist">' + rows + '</div>' + kv([['Sostre', bmArea(tot)]]) + ev.map(x => '<div class="bmev ' + x.lvl + '"><i>' + (x.lvl === 'ok' ? '✓' : x.lvl === 'err' ? '✕' : '!') + '</i><span>' + esc(x.msg) + '</span></div>').join('');
 }
 function bmMenu() {

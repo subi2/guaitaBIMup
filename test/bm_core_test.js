@@ -99,4 +99,20 @@ chk(RP.length === 2 && near(BM.area(RP[0].outer), 30) && near(BM.area(RP[1].oute
 const vol = RP.reduce((s, p) => s + BM.pieceVolume(p, 0, 3), 0);
 chk(near(vol, 10 * 6 * 3 + 0.5 * 6 * 1.5 * 10), 'volum sota coberta = 180 + 45 = 225 (' + vol.toFixed(3) + ')');
 const pf = BM.planeFromFace([0, -0.4472136, 0.8944272], [0, 0, 3]); chk(pf && near(pf.b, 0.5) && near(pf.c, 3), 'pla des d’una cara (normal i punt)');
+// v0.66.1 · correccions de la revisió
+const Lr = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];
+const skL = BM.sketch([Lr], [{ id: 1, area: 100 }, { id: 2, area: 100 }, { id: 3, area: 100 }], 0, [], 0);
+const aL3 = [1, 2, 3].map(i => skL.filter(x => x.item && x.item.id === i).reduce((s, x) => s + BM.area(x.outer), 0));
+chk(aL3.every(a => Math.abs(a - 100) < 15) && near(skL.reduce((s, x) => s + BM.area(x.outer), 0), 300, 0.01), 'esbós en L: àrees reals ≈ 100 m² cadascun (' + aL3.map(a => a.toFixed(1)) + ') i res perdut');
+const bm7 = BM.newBM(); const dh = BM.newCell(bm7, { name: 'DH', lv: 100, lvTop: 102, pts: sq(0, 0, 10, 10) }); bm7.cells.push(dh);
+const nw = BM.newCell(bm7, { name: 'N', lv: 101, pts: sq(8, 0, 6, 4) }); BM.cellAdd(bm7, nw, LV);
+chk(near(BM.cellArea(dh), 100) && near(BM.cellArea(nw), 16), 'encaix: la doble alçada no es perfora; la nova s’hi encaixa (24 − 8 = 16 m²)');
+const rc = BM.parseCSV('name,area,qty\nA,1.250,1\n'); chk(rc[0].area === 1.25, 'CSV amb comes: «1.250» és 1,25');
+const rn = BM.parseCSV('Nom;Superfície;Número\nB;10;3\n'); chk(rn.length === 3, 'capçalera «Número» = quantitat');
+const bm8 = BM.newBM(); bm8.cells.push(BM.newCell(bm8, { name: 'S', lv: 100, pts: sq(0, 0, 5, 5) })); BM.cellsSplit(bm8, [-1, 0.00005], [6, 0.00005], LV, 100);
+chk(bm8.cells.length === 1, 'divisió a 0,05 mm de la vora: no crea una cel·la esquinçall');
+const bm9 = BM.newBM(); bm9.cells.push(BM.newCell(bm9, { name: 'a', lv: 100, pts: sq(0, 0, 5, 5) }), BM.newCell(bm9, { name: 'b', lv: 100, pts: sq(5, 0, 5, 5) }));
+const k1 = BM.topology(bm9, LV).map(x => x.key).sort().join('|'); bm9.cells[0].pts = bm9.cells[0].pts.slice(2).concat(bm9.cells[0].pts.slice(0, 2));
+chk(BM.topology(bm9, LV).map(x => x.key).sort().join('|') === k1, 'claus de cara estables si canvia el vèrtex inicial');
+chk(BM.fixBM({ urb: { plantes: '<img src=x>' }, cells: [{ id: '3', lv: '5', pts: [] }] }).urb.plantes === 0, 'fixBM converteix en números els camps llegits del fitxer');
 console.log('\n' + ok + ' OK · ' + fail + ' FAIL'); process.exit(fail ? 1 : 0);

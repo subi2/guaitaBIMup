@@ -88,7 +88,19 @@ const BM = (() => {
       str: { span: 6, h0: 4, h: 3, rot: null }, env: {}, envMan: {}, cells: [], prog: { rows: [] },
       ft: { ext: { t: 0.3 }, int: { t: 0.1 }, slab: { t: 0.3 }, base: { t: 0.4 } }, fo: {}, gen: { walls: false, slabs: false, cols: false } };
   }
-  function fixBM(b) { const n = newBM(); if (!b) return n; for (const k of Object.keys(n)) if (b[k] == null) b[k] = n[k]; for (const k of ['site', 'urb', 'str', 'ft', 'gen']) b[k] = Object.assign({}, n[k], b[k]); return b; }
+  /* completa i sanitiza un bm llegit d'un fitxer (els números han de ser números: es fan servir en HTML) */
+  function fixBM(b) {
+    const n = newBM(); if (!b || typeof b !== 'object') return n; for (const k of Object.keys(n)) if (b[k] == null) b[k] = n[k];
+    for (const k of ['site', 'urb', 'str', 'ft', 'gen']) b[k] = Object.assign({}, n[k], b[k]);
+    const N = v => { const x = +v; return isFinite(x) ? x : 0; };
+    for (const k of Object.keys(n.urb)) b.urb[k] = N(b.urb[k]);
+    for (const k of ['span', 'h0', 'h']) b.str[k] = N(b.str[k]); if (b.str.rot != null) b.str.rot = isFinite(+b.str.rot) ? +b.str.rot : null;
+    for (const k of Object.keys(b.ft)) { const o = b.ft[k] || {}; b.ft[k] = k === 'col' ? { w: N(o.w) || 0.3 } : { t: N(o.t) || n.ft[k] && n.ft[k].t || 0.1 }; }
+    b.site.front = N(b.site.front) | 0; b.nid = N(b.nid) || 1;
+    for (const c of b.cells || []) { c.id = N(c.id); c.lv = N(c.lv); if (c.lvTop != null) c.lvTop = N(c.lvTop); if (c.prog != null) c.prog = N(c.prog); }
+    for (const r of (b.prog && b.prog.rows) || []) { r.id = N(r.id); if (r.area != null) r.area = N(r.area); }
+    return b;
+  }
 
   /* ---------- estructurador ---------- */
   function principalAngle(r) {
@@ -195,6 +207,9 @@ const BM = (() => {
   /* afegeix una cel·la i fa l'encaix: la nova resta de les existents que comparteixen nivells */
   function cellAdd(bm, cell, levels) {
     const span = new Set(cellSpan(cell, levels)), out = [];
+    /* una cel·la que travessa nivells que la nova no ocupa (doble alçada) mana: la nova s'hi encaixa */
+    for (const o of bm.cells) { const os = cellSpan(o, levels); if (!os.some(x => span.has(x)) || os.every(x => span.has(x))) continue;
+      const P = pieces(diff(cellMP(cell), cellMP(o))); if (!P.length) return out; setCellMP(cell, P[0]); }
     for (const o of bm.cells.slice()) {
       if (!cellSpan(o, levels).some(x => span.has(x))) continue;
       const P = pieces(diff(cellMP(o), cellMP(cell)));
@@ -211,7 +226,7 @@ const BM = (() => {
     const u = [d[0] / L, d[1] / L], n = [-u[1], u[0]], bb = bbox(mp), R = 4 * Math.max(bb[2] - bb[0], bb[3] - bb[1], 1) + d2(a, [bb[0], bb[1]]);
     const P = (s, t) => [a[0] + u[0] * s + n[0] * t, a[1] + u[1] * s + n[1] * t];
     const left = [P(-R, 0), P(R, 0), P(R, R), P(-R, R)], right = [P(-R, -R), P(R, -R), P(R, 0), P(-R, 0)];
-    const A = pieces(inter(mp, [left])), B = pieces(inter(mp, [right]));
+    const big = x => mpArea([x.outer].concat(x.holes)) >= 0.01, A = pieces(inter(mp, [left])).filter(big), B = pieces(inter(mp, [right])).filter(big);
     return A.length && B.length ? A.concat(B) : null;
   }
   /* divideix les cel·les que el segment a-b travessa realment */
@@ -271,7 +286,9 @@ const BM = (() => {
         }
         iv.sort((x, y) => x[0] - y[0]);
         const P = s => [e.a[0] + u[0] * s, e.a[1] + u[1] * s]; let t = 0;
-        const push = (s0, s1, r) => { if (s1 - s0 < 1e-4) return; if (r != null && r < e.c) return; const base = L.id + ':' + (r == null ? e.c + ':x' : e.c + '-' + r); cnt[base] = (cnt[base] || 0) + 1; segs.push({ key: base + ':' + cnt[base], lv: L.id, a: P(s0), b: P(s1), l: e.c, r }); };
+        /* clau geomètrica i estable: nivell, cel·les i extrems arrodonits al mm (no depèn de l'ordre dels vèrtexs) */
+        const push = (s0, s1, r) => { if (s1 - s0 < 1e-4) return; if (r != null && r < e.c) return; const A = P(s0), B = P(s1), k = q => Math.round(q[0] * 1000) + ',' + Math.round(q[1] * 1000), ends = [k(A), k(B)].sort().join('_');
+          const base = L.id + ':' + (r == null ? e.c + ':x' : e.c + '-' + r) + ':' + ends; cnt[base] = (cnt[base] || 0) + 1; segs.push({ key: base + (cnt[base] > 1 ? '#' + cnt[base] : ''), lv: L.id, a: A, b: B, l: e.c, r }); };
         for (const [lo, hi, r] of iv) { if (lo > t) push(t, lo, null); push(Math.max(lo, t), hi, r); t = Math.max(t, hi); }
         if (t < len) push(t, len, null);
       }
@@ -319,9 +336,9 @@ const BM = (() => {
     const split = l => { const o = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === del) { o.push(cur.trim()); cur = ''; } else cur += ch; } o.push(cur.trim()); return o; };
     const H = split(h).map(x => x.toLowerCase());
     const col = re => H.findIndex(x => re.test(x));
-    const ix = { name: col(/^(nom|nombre|name|espai|espacio|space|estancia|local)/), fn: col(/(funci|uso|^ús|^us$|use|tipus|tipo|type|categ)/), area: col(/(sup|m2|m²|area|àrea)/), vol: col(/(vol|m3|m³)/), lv: col(/(niv|planta|level|floor|pis)/), qty: col(/(quant|cant|qty|unit|^n$|^num|^nº)/), adj: col(/(adjac|contig|ady|connect)/), near: col(/(prop|cerca|near|proxim|pròxim)/), far: col(/(lluny|lejos|far|allun|alej)/) };
+    const ix = { name: col(/^(nom|nombre|name|espai|espacio|space|estancia|local)/), fn: col(/(funci|uso|^ús|^us$|use|tipus|tipo|type|categ)/), area: col(/(sup|m2|m²|area|àrea)/), vol: col(/(vol|m3|m³)/), lv: col(/(niv|planta|level|floor|pis)/), qty: col(/(quant|cant|qty|unit|^n$|^n[uú]m|^nº)/), adj: col(/(adjac|contig|ady|connect)/), near: col(/(prop|cerca|near|proxim|pròxim)/), far: col(/(lluny|lejos|far|allun|alej)/) };
     if (ix.name < 0) ix.name = 0;
-    const num = v => { if (v == null || v === '') return null; const s = String(v).replace(/\s/g, ''); const n = parseFloat(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.')); return isFinite(n) ? n : null; };
+    const num = v => { if (v == null || v === '') return null; const s = String(v).replace(/\s/g, ''); const n = parseFloat(del !== ',' && /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.')); return isFinite(n) ? n : null; };
     const list = v => v ? String(v).split(/[|/+]/).map(x => x.trim()).filter(Boolean) : [];
     const rows = []; let id = 1;
     for (const l of lines.slice(1)) {
@@ -377,19 +394,26 @@ const BM = (() => {
   /* esbós d'espais: treemap per bisecció dins la regió, talls ajustats als eixos */
   function sketch(region, items, ang, axes, snapTol) {
     const reg = norm(region).filter(r => area(r) > 0); if (!reg.length || !items.length) return [];
-    const loc = reg.map(r => r.map(p => rot(p, -ang))), b = bbox(loc), tol = snapTol == null ? 0.6 : snapTol;
+    const regL = norm(region).map(r => r.map(p => rot(p, -ang))), b = bbox(regL.filter(r => area(r) > 0)), tol = snapTol == null ? 0.6 : snapTol;
     const ax = { x: [], y: [] }; for (const a of axes || []) { const p = rot(a.a, -ang), q = rot(a.b, -ang); if (Math.abs(p[0] - q[0]) < 1e-3) ax.x.push(p[0]); else if (Math.abs(p[1] - q[1]) < 1e-3) ax.y.push(p[1]); }
     const snap = (v, lst, lo, hi) => { let best = v, bd = tol; for (const s of lst) { const dd = Math.abs(s - v); if (dd < bd && s > lo + 0.5 && s < hi - 0.5) { bd = dd; best = s; } } return best; };
-    const out = [];
+    const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], A = (x0, y0, x1, y1) => mpArea(inter(regL, [R(x0, y0, x1, y1)])), out = [];
     const rec = (its, x0, y0, x1, y1) => {
-      if (its.length === 1) { const rr = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => rot(p, ang)); const P = pieces(inter(reg, [rr])); if (P.length) out.push({ item: its[0], outer: P[0].outer, holes: P[0].holes }); return; }
-      const tot = its.reduce((s, i) => s + i.area, 0); let acc = 0, k = 0, best = 1, bd = Infinity;
+      if (its.length === 1) {
+        /* totes les peces de la intersecció: la més gran és l'espai, la resta queda lliure */
+        const P = pieces(inter(regL, [R(x0, y0, x1, y1)])).map(pc => ({ outer: pc.outer.map(p => rot(p, ang)), holes: pc.holes.map(h => h.map(p => rot(p, ang))) }));
+        P.forEach((pc, k) => out.push({ item: k === 0 ? its[0] : null, outer: pc.outer, holes: pc.holes })); return;
+      }
+      const tot = its.reduce((s, i) => s + i.area, 0); let acc = 0, best = 1, bd = Infinity;
       for (let i = 0; i < its.length - 1; i++) { acc += its[i].area; const dd = Math.abs(acc - tot / 2); if (dd < bd) { bd = dd; best = i + 1; } }
-      k = best; const A = its.slice(0, k), B = its.slice(k), fa = A.reduce((s, i) => s + i.area, 0) / tot;
-      if (x1 - x0 >= y1 - y0) { const xm = snap(x0 + (x1 - x0) * fa, ax.x, x0, x1); rec(A, x0, y0, xm, y1); rec(B, xm, y0, x1, y1); }
-      else { const ym = snap(y0 + (y1 - y0) * fa, ax.y, y0, y1); rec(A, x0, y0, x1, ym); rec(B, x0, ym, x1, y1); }
+      const L = its.slice(0, best), Rr = its.slice(best), fa = L.reduce((s, i) => s + i.area, 0) / tot, all = A(x0, y0, x1, y1), vert = x1 - x0 >= y1 - y0;
+      /* el tall es busca per bisecció sobre l'àrea real (regió ∩ rectangle), no sobre el rectangle */
+      let lo = vert ? x0 : y0, hi = vert ? x1 : y1;
+      for (let it = 0; it < 24 && all > 0; it++) { const m = (lo + hi) / 2, a = vert ? A(x0, y0, m, y1) : A(x0, y0, x1, m); if (a / all < fa) lo = m; else hi = m; }
+      const m0 = (lo + hi) / 2;
+      if (vert) { const xm = snap(m0, ax.x, x0, x1); rec(L, x0, y0, xm, y1); rec(Rr, xm, y0, x1, y1); }
+      else { const ym = snap(m0, ax.y, y0, y1); rec(L, x0, y0, x1, ym); rec(Rr, x0, ym, x1, y1); }
     };
-    /* ajusta la caixa perquè l'àrea útil (intersecció amb la regió) quedi repartida: s'usa la caixa de la regió */
     rec(items, b[0], b[1], b[2], b[3]);
     return out;
   }

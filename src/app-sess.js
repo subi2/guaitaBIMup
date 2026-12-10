@@ -1,3 +1,5 @@
+/* v0.66.1 · un model només amb B-model (parcel·la, espais, programa) també compta com a feina */
+function sessWeight(m) { const b = m && m.bm; return K.countAll(m.root).e + (b ? (b.site && b.site.pts ? 1 : 0) + (b.cells || []).length + ((b.prog && b.prog.rows) || []).length : 0); }
 /* ============================================================
    v0.55.0 · Sessions múltiples (autodesat per pestanya) i
    obrir / importar SketchUp (.skp) com a projecte.
@@ -8,7 +10,7 @@ var SID_NEW;
 const sessIx = () => { try { return JSON.parse(localStorage.getItem(SESS_IX)) || {}; } catch (e) { return {}; } };
 const sessIxSet = o => { try { localStorage.setItem(SESS_IX, JSON.stringify(o)); } catch (e) { /* */ } };
 function sessTouch(extra) { const o = sessIx(); o[SID] = { ...(o[SID] || {}), name: S.fileName || 'sense-títol', alive: Date.now(), ...extra }; sessIxSet(o); }
-function sessSave(snap) { try { localStorage.setItem(SESS_P + SID, snap); sessTouch({ t: Date.now(), n: K.countAll(S.model.root).e }); } catch (e) { /* emmagatzematge ple */ } }
+function sessSave(snap) { try { localStorage.setItem(SESS_P + SID, snap); sessTouch({ t: Date.now(), n: sessWeight(S.model) }); } catch (e) { /* emmagatzematge ple */ } }
 function sessDrop(id) { try { localStorage.removeItem(SESS_P + id); } catch (e) { } const o = sessIx(); delete o[id]; sessIxSet(o); }
 function sessPurge() { const o = sessIx(), lim = Date.now() - SESS_DAYS * 864e5; for (const [id, r] of Object.entries(o)) if ((r.t || r.alive || 0) < lim || !localStorage.getItem(SESS_P + id)) { if (id !== SID) sessDrop(id); } }
 /* còpies d'altres pestanyes que ja no estan obertes */
@@ -19,7 +21,7 @@ function sessBoot() {
   sessPurge(); const nou = /[?&]nou/.test(location.search);
   try { const legacy = localStorage.getItem('guaitabimup.autosave') || localStorage.getItem('guaita3dsketch.autosave'); if (legacy) { const id = 'legacy'; localStorage.setItem(SESS_P + id, legacy); const o = sessIx(); o[id] = { name: 'còpia anterior a la v0.55', t: Date.now() - 1, alive: 0 }; sessIxSet(o); localStorage.removeItem('guaitabimup.autosave'); localStorage.removeItem('guaita3dsketch.autosave'); } } catch (e) { }
   if (nou) { sessTouch(); return; }
-  const own = !SID_NEW && localStorage.getItem(SESS_P + SID); if (own) { try { const m = K.fromJSON(JSON.parse(own)); if (K.countAll(m.root).e) { S.model = m; S.level = m.levels.length ? m.levels[0].id : null; S.fileName = (sessIx()[SID] || {}).name || S.fileName; } } catch (e) { } sessTouch(); return; }
+  const own = !SID_NEW && localStorage.getItem(SESS_P + SID); if (own) { try { const m = K.fromJSON(JSON.parse(own)); if (sessWeight(m)) { S.model = m; S.level = m.levels.length ? m.levels[0].id : null; S.fileName = (sessIx()[SID] || {}).name || S.fileName; } } catch (e) { } sessTouch(); return; }
   sessTouch(); const L = sessOrphans(); if (L.length) setTimeout(() => sessDlg(L), 300);
 }
 function sessDlg(L) {
