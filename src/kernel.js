@@ -471,7 +471,7 @@ const K = (() => {
     return c;
   }
   function toJSON(m) {
-    return { format: 'guaitabimup', v: 1, units: m.units, nid: m.nid, meta: m.meta, tags: m.tags, materials: m.materials,
+    return { format: 'guaitabimup', v: 2, units: m.units, bm: m.bm || null, nid: m.nid, meta: m.meta, tags: m.tags, materials: m.materials,
       levels: m.levels, grids: m.grids, views: m.views, planViews: m.planViews || [], refs: m.refs, sections: m.sections, dims: m.dims, texts: m.texts, images: m.images || [], root: containerToJSON(m.root) };
   }
   function fromJSON(o) {
@@ -480,7 +480,7 @@ const K = (() => {
     m.units = o.units || 'm'; m.nid = o.nid || 1; m.meta = o.meta || {};
     m.tags = o.tags && o.tags.length ? o.tags : m.tags; m.materials = o.materials || [];
     m.levels = o.levels || []; m.grids = o.grids || []; m.views = o.views || []; m.planViews = o.planViews || [];
-    m.refs = o.refs || []; m.images = o.images || []; m.sections = o.sections || []; m.dims = o.dims || []; m.texts = o.texts || [];
+    m.bm = o.bm || null; m.refs = o.refs || []; m.images = o.images || []; m.sections = o.sections || []; m.dims = o.dims || []; m.texts = o.texts || [];
     m.root = containerFromJSON(m, o.root, false);
     return m;
   }

@@ -3,7 +3,7 @@ const VER=r('src/app-core.js').match(/const VERSION = '([^']+)'/)[1];
 const lic=`<!--
 SPDX-License-Identifier: AGPL-3.0-only
 guaitaBIMup v${VER} — © SBS BiM Consulting, Jordi Subirós
-Inclou Three.js r160 (MIT) © 2010-2023 three.js authors.
+Inclou Three.js r160 (MIT) © 2010-2023 three.js authors i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010-2023.
 -->`;
 const html=`<!DOCTYPE html>
 ${lic}
@@ -20,8 +20,13 @@ ${r('dist/third-party-skp.txt').replace(/<\/script/g,'<\\/script')}
 ${r('dist/openskp.bundle.js').replace(/<\/script/g,'<\\/script')}
 </script>
 <script>
+${r('dist/third-party-clipper2.txt')}
+${r('dist/clipper2.bundle.js').replace(/<\/script/g,'<\\/script')}
+</script>
+<script>
 // SPDX-License-Identifier: AGPL-3.0-only
 ${r('src/kernel.js').replace(/if \(typeof module[^\n]*\n/,'')}
+${r('src/bm-core.js').replace(/if \(typeof module[^\n]*\n?/,'')}
 ${r('src/app-core.js')}
 ${r('src/app-tools.js')}
 ${r('src/app-ext.js')}
@@ -49,6 +54,7 @@ ${r('src/app-grip.js')}
 ${r('src/app-doc.js')}
 ${r('src/app-taller.js')}
 ${r('src/app-sess.js')}
+${r('src/app-bm.js')}
 ${r('src/app-dock.js')}
 ${r('src/app-ui.js')}
 </script></body></html>`;

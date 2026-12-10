@@ -13,11 +13,12 @@ const BAR_DEFS = [
   ['bim4', 'BIM · classificació', ['ifc'], 'left2'],
 ];
 const BAR_HOSTS = { top: 'toolbar', left: 'rail', left2: 'rail2', right: 'railR', right2: 'railR2' };
-const TAB_DEFS = [['info', 'Info', ['info']], ['dir', 'Directrius', ['lvl', 'guides']], ['vis', 'Visual', ['views', 'bsec', 'scenes', 'cam', 'sty', 'lns', 'mat']], ['cls', 'Classificació', ['outl', 'doors', 'wins', 'cmp', 'ifc', 'tags', 'imgs']]];
+const TAB_DEFS = [['prj', 'Projecte', ['bm']], ['info', 'Info', ['info']], ['dir', 'Directrius', ['lvl', 'guides']], ['vis', 'Visual', ['views', 'bsec', 'scenes', 'cam', 'sty', 'lns', 'mat']], ['cls', 'Classificació', ['outl', 'doors', 'wins', 'cmp', 'ifc', 'tags', 'imgs']]];
 const TRAY_CLOSED0 = ['mat', 'tags', 'outl', 'guides', 'sty', 'cam'];
 const TRAY = { closed: new Set(TRAY_CLOSED0) };
 function panelDefs() {
   return {
+    bm: ['Projecte (B-model)', bmPanel],
     info: ['Informació de l’entitat', b => { b.id = 'infoBody'; }], lvl: ['Nivells', levelsPanel], guides: ['Eixos, plans i anotacions', guidesPanel],
     views: ['Navegador del model', viewsPanel], bsec: ['Seccions BIM', bsecPanel], scenes: ['Escenes', scenesPanel], cam: ['Càmera cònica', camPanel], sty: ['Estils de visualització', stylesPanel], lns: ['Línies', linesPanel], mat: ['Materials', matPanel],
     outl: ['Esquema', outlPanel], ifc: ['Classificador IFC', ifcPanel], cmp: ['Components', compsPanel], doors: ['Portes', doorsPanel], wins: ['Finestres', winsPanel], tags: ['Etiquetes', tagsPanel], imgs: ['Imatges de calc', imgPanel],
@@ -25,7 +26,7 @@ function panelDefs() {
 }
 /* ---------- disposició (es desa al navegador) ---------- */
 const LAY_KEY = 'guaitabimup.layout';
-function layDefault() { const bars = {}; BAR_DEFS.forEach(d => { bars[d[0]] = { dock: d[3] }; }); return { bars, panels: {}, two: true, tabCol: { info: 1, dir: 1, vis: 2, cls: 2 }, act: { 1: 'info', 2: 'vis' } }; }
+function layDefault() { const bars = {}; BAR_DEFS.forEach(d => { bars[d[0]] = { dock: d[3] }; }); return { bars, panels: {}, two: true, tabCol: { prj: 2, info: 1, dir: 1, vis: 2, cls: 2 }, act: { 1: 'info', 2: 'prj' } }; }
 function layLoad() {
   const d = layDefault();
   try { const j = JSON.parse(localStorage.getItem(LAY_KEY) || 'null'); if (j) { for (const k in j.bars || {}) if (d.bars[k]) Object.assign(d.bars[k], j.bars[k]); d.panels = j.panels || {}; if (typeof j.two === 'boolean') d.two = j.two; if (j.tabCol) Object.assign(d.tabCol, j.tabCol); if (j.act) Object.assign(d.act, j.act); } } catch (e) { }

@@ -5,7 +5,7 @@
    inferència i selecció de punts.
    ============================================================ */
 'use strict';
-const VERSION = '0.60.0';
+const VERSION = '0.61.0';
 const V = K.V;
 const $ = id => document.getElementById(id);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -47,6 +47,7 @@ function newModel() {
   m.materials = PALETTE.map(([name, color]) => ({ name, color }));
   m.levels = [{ id: m.nid++, name: 'Nivell 0', elev: 0 }];
   m.views = [{ id: m.nid++, name: 'Escena 1', cam: null }];
+  m.bm = BM.newBM();
   return m;
 }
 function ctxInfo() {

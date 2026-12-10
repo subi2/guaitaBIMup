@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Tests del nucli del B-model: node test/bm_core_test.js
+const fs = require('fs'), path = require('path');
+global.window = global; eval(fs.readFileSync(path.join(__dirname, '../dist/clipper2.bundle.js'), 'utf8'));
+const BM = require('../src/bm-core.js');
+let ok = 0, fail = 0; const chk = (c, m) => { c ? ok++ : fail++; console.log((c ? 'OK   ' : 'FAIL ') + m); };
+const near = (a, b, t) => Math.abs(a - b) <= (t || 1e-3);
+const sq = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+
+// booleanes
+chk(near(BM.mpArea(BM.union([sq(0, 0, 100, 100)], [sq(50, 50, 100, 100)])), 17500), 'unió de dos quadrats = 17500');
+chk(near(BM.mpArea(BM.diff([sq(0, 0, 100, 100)], [sq(50, 50, 100, 100)])), 7500), 'diferència = 7500');
+chk(near(BM.mpArea(BM.inter([sq(0, 0, 100, 100)], [sq(50, 50, 100, 100)])), 2500), 'intersecció = 2500');
+chk(near(BM.mpArea(BM.diff([sq(0, 0, 10, 10)], [sq(3, 3, 2, 2)])), 96), 'forat: 100 − 4 = 96');
+
+// àrea edificable
+const B = BM.buildable(sq(0, 0, 20, 30), { recF: 3, recP: 3, recL: 2 }, 0);
+chk(near(BM.mpArea(B), 16 * 24, 0.01), 'rectangle 20×30, front 3 / fons 3 / laterals 2 → 16×24 = 384 (' + BM.mpArea(B).toFixed(3) + ')');
+const L = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];
+const BL = BM.buildable(L, { recF: 1, recP: 1, recL: 1 }, 0), aL = BM.mpArea(BL);
+// L amb reculada uniforme d'1 m: (18×8) + (8×10) més el quart de cercle del racó còncau (1 − π/4): la distància es mesura al vèrtex
+chk(near(aL, 18 * 8 + 8 * 10 + (1 - Math.PI / 4), 0.01), 'parcel·la en L no convexa amb reculada 1 m (' + aL.toFixed(3) + ')');
+chk(BL.every(r => r.every(p => BM.pip(p, L) || L.some((q, i) => BM.distLine(p, q, L[(i + 1) % L.length]) < 1e-3))), 'l’àrea edificable queda dins la parcel·la');
+
+// estructurador
+const lv = BM.levelsFrom({ amr: 13.5, plantes: 4 }, { h0: 4, h: 3 });
+chk(JSON.stringify(lv.map(l => l.elev)) === '[0,4,7,10,13]' && lv[4].role === 'roof', 'nivells PB+3 (0,4,7,10) + coberta 13');
+const lv2 = BM.levelsFrom({ amr: 10, plantes: 5 }, { h0: 4, h: 3 });
+chk(lv2.filter(l => l.role === 'floor').length === 3 && lv2[3].elev === 10, 'l’AMR limita les plantes (10 m → 3 plantes)');
+const G = BM.gridsFrom([sq(0, 0, 20, 12)], 6, 0);
+chk(G.filter(g => g.dir === 'x').length === 5 && G.filter(g => g.dir === 'y').length === 3, 'eixos d’un 20×12 amb llum 6: 5 + 3');
+chk(near(G[1].a[0], 5), 'eixos equidistants (5 m)');
+chk(near(BM.principalAngle([[0, 0], [10, 10], [9, 11], [-1, 1]]), Math.PI / 4), 'orientació principal 45°');
+
+// GML i JSON urbanístic
+const gml = '<cp:CadastralParcel><cp:nationalCadastralReference>4998315CF5549H</cp:nationalCadastralReference><gml:posList srsDimension="2">431000 4580000 431020 4580000 431020 4580030 431000 4580030 431000 4580000</gml:posList></cp:CadastralParcel>';
+const g = BM.parseGML(gml);
+chk(g && near(BM.area(g.ring), 600) && g.origin[0] === 431000 && g.ref === '4998315CF5549H', 'GML cadastral: anella local, origen i referència');
+const u = BM.parseUrbJSON({ AMR: '13,5', plantes: 'PB+3', ocupacio: 60, reculades: { front: 3, fons: 4, laterals: 2 } });
+chk(u.amr === 13.5 && u.plantes === 4 && near(u.ocup, 0.6) && u.recP === 4, 'JSON urbanístic: AMR, PB+3, ocupació en %, reculades');
+
+// envolvent
+const bm = BM.newBM(); bm.site.pts = sq(0, 0, 20, 30); Object.assign(bm.urb, { amr: 13.5, plantes: 4, recF: 3, recP: 3, recL: 2, atic: 2 });
+const LV = BM.levelsFrom(bm.urb, bm.str).map((l, i) => Object.assign(l, { id: 100 + i }));
+const E = BM.envDefault(bm, LV); bm.env = E;
+chk(near(BM.mpArea(E[100]), 384, 0.01) && near(BM.mpArea(E[103]), 12 * 20, 0.01), 'envolvent: planta tipus 384 m², àtic reculat 2 m = 240 m²');
+chk(near(BM.mpArea(BM.envOp(E[100], sq(3, 3, 4, 4), 'sub')), 384 - 16, 0.01), 'restar una cara de l’envolvent');
+
+// cel·les: encaix, divisió, unió, doble alçada
+bm.cells = [];
+bm.cells.push(BM.newCell(bm, { name: 'A', lv: 100, pts: sq(0, 0, 10, 10) }), BM.newCell(bm, { name: 'B', lv: 100, pts: sq(10, 0, 10, 10) }));
+const C = BM.newCell(bm, { name: 'C', lv: 100, pts: sq(5, 2, 10, 4) });
+BM.cellAdd(bm, C, LV);
+const ar = n => BM.cellArea(bm.cells.find(c => c.name === n));
+chk(near(ar('A'), 80) && near(ar('B'), 80) && near(ar('C'), 40), 'encaix: C (40 m²) retalla A i B, sense àrees negatives');
+chk(bm.cells.every(c => BM.cellArea(c) > 0), 'cap cel·la amb àrea negativa');
+const nA = bm.cells.length; BM.cellsSplit(bm, [-1, 8], [25, 8], LV, 100);
+chk(bm.cells.length === nA + 2, 'divisió per línia: A i B queden partides (' + bm.cells.length + ')');
+const tot = bm.cells.reduce((s, c) => s + BM.cellArea(c), 0); chk(near(tot, 200), 'la divisió conserva l’àrea total');
+const bm2 = BM.newBM(); bm2.cells.push(BM.newCell(bm2, { name: 'X', lv: 100, pts: sq(0, 0, 5, 5) }), BM.newCell(bm2, { name: 'Y', lv: 100, pts: sq(5, 0, 5, 5) }));
+const m = BM.cellsMerge(bm2, bm2.cells.map(c => c.id)); chk(m && bm2.cells.length === 1 && near(BM.cellArea(m), 50), 'unió de dues cel·les contigües');
+const bm3 = BM.newBM(); bm3.cells.push(BM.newCell(bm3, { name: 'Sala', lv: 100, pts: sq(0, 0, 6, 6) }), BM.newCell(bm3, { name: 'Dalt', lv: 101, pts: sq(0, 0, 10, 6) }));
+BM.cellDouble(bm3, bm3.cells[0].id, 102, LV);
+chk(near(BM.cellArea(bm3.cells.find(c => c.name === 'Dalt')), 24) && JSON.stringify(BM.cellSpan(bm3.cells[0], LV)) === '[100,101]', 'doble alçada: travessa P1 i hi resta la cel·la de dalt');
+
+// topologia d'una planta 2×2
+const bm4 = BM.newBM(); [[0, 0], [5, 0], [0, 5], [5, 5]].forEach(([x, y], i) => bm4.cells.push(BM.newCell(bm4, { name: 'E' + i, lv: 100, pts: sq(x, y, 5, 5) })));
+const T = BM.topology(bm4, LV).filter(s => s.lv === 100);
+chk(T.filter(s => s.r != null).length === 4 && T.filter(s => s.r == null).length === 8, 'topologia 2×2: 4 cares interiors i 8 de façana');
+chk(new Set(T.map(s => s.key)).size === T.length, 'claus de cara úniques');
+chk(near(BM.mpArea(BM.slabRegion(bm4, 100, LV)), 100), 'zona de forjat = 100 m²');
+
+// programa
+const csv = 'Nombre;Uso;Superficie (m2);Planta;Cantidad;Adyacente\nSalón;Estar;25,5;PB;1;Cocina\nCocina;Cocina;12;PB;1;Salón\nDormitorio;Dormir;10;P1;2;\n';
+const rows = BM.parseCSV(csv);
+chk(rows.length === 4 && rows[0].area === 25.5 && rows[2].name === 'Dormitorio 1' && rows[0].lv === 'PB', 'CSV en castellà amb ; i coma decimal, quantitat expandida');
+const gr = BM.graph(rows); chk(gr.links.length === 1 && gr.links[0].k === 'adj', 'graf: una relació d’adjacència (sense duplicar)');
+const pos = BM.bubbles(gr, 200); chk(pos.size === 4 && [...pos.values()].every(p => isFinite(p[0])), 'bombolles calculades');
+const items = rows.map(r => ({ id: r.id, area: r.area }));
+const sk = BM.sketch([sq(0, 0, 10, 5.75)], items, 0, [], 0);
+chk(sk.length === 4 && near(sk.reduce((s, x) => s + BM.area(x.outer), 0), 57.5, 0.01), 'esbós: 4 espais que cobreixen la regió');
+chk(sk.every(x => Math.abs(BM.area(x.outer) - x.item.area) / x.item.area < 0.15), 'esbós: àrees proporcionals (±15 %)');
+const csv2 = 'name,area,level\n"Hall, main",8.5,0\n'; const r2 = BM.parseCSV(csv2); chk(r2[0].name === 'Hall, main' && r2[0].area === 8.5, 'CSV amb comes i cometes');
+
+// avaluació i ajust als eixos
+const bm5 = BM.newBM(); bm5.site.pts = sq(0, 0, 20, 30); Object.assign(bm5.urb, { edif: 1, ocup: 0.5, amr: 13.5 }); bm5.env = BM.envDefault(bm5, LV);
+bm5.cells.push(BM.newCell(bm5, { name: 'Fora', lv: 100, pts: sq(-2, 0, 5, 5) }));
+const ev = BM.evaluate(bm5, LV, []);
+chk(ev.some(x => x.code === 'edif' && x.lvl === 'err') && ev.some(x => x.code === 'ocup' && x.lvl === 'err'), 'avaluació: sostre i ocupació excedits');
+chk(ev.some(x => x.code === 'fora' && x.ids.length === 1), 'avaluació: espai fora de l’envolvent');
+const bm6 = BM.newBM(); bm6.cells.push(BM.newCell(bm6, { name: 'S', lv: 100, pts: sq(0.2, -0.1, 5.7, 6.3) }));
+const n6 = BM.snapToGrids(bm6, BM.gridsFrom([sq(0, 0, 12, 6)], 6, 0), 0.5);
+chk(n6 > 0 && near(bm6.cells[0].pts[0][0], 0) && near(BM.cellArea(bm6.cells[0]), 36), 'ajust als eixos: la cel·la queda 6×6');
+
+console.log('\n' + ok + ' OK · ' + fail + ' FAIL'); process.exit(fail ? 1 : 0);

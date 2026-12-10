@@ -10,7 +10,7 @@ function parseNum(s) {
   if (s.endsWith('mm')) { k = 0.001; s = s.slice(0, -2); } else if (s.endsWith('cm')) { k = 0.01; s = s.slice(0, -2); } else if (s.endsWith('m')) s = s.slice(0, -1);
   const v = parseFloat(s); return isFinite(v) ? v * k : null;
 }
-function refreshAll() { regenPar(); rebuild(); renderTray(); syncUI(); }
+function refreshAll() { bmSync(); regenPar(); rebuild(); bmRender(); renderTray(); syncUI(); }
 function refreshSel() { rebuildSel(); renderInfo(); syncUI(); }
 function setTool(name) { if (!TOOLS[name]) return; cancelTool(); S.tool = name; T = TOOLS[name]; if (T.onSet) T.onSet(); syncUI(); }
 function cancelTool() { for (const k of Object.keys(st)) delete st[k]; LOCK = null; clearPrev(); setHover(null); gSel.position.set(0, 0, 0); $('vcb').value = ''; $('tip').style.display = 'none'; $('selBox').style.display = 'none'; needRender = true; }
