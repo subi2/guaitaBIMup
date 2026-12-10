@@ -86,10 +86,13 @@ function triWithPoints(P, extra) {
       const t1 = [a, u, b], t2 = [a, b, v]; T[i] = X2(pts[t1[0]], pts[t1[1]], pts[t1[2]]) < 0 ? [a, b, u] : t1; T[j] = X2(pts[t2[0]], pts[t2[1]], pts[t2[2]]) < 0 ? [a, v, b] : t2; ch = true; } }
   return { pts, T };
 }
-function roofFix(par) { const n = par.pts.length; if (polyArea(par.pts) < 0) par.pts.reverse(); if (!Array.isArray(par.sl) || par.sl.length !== n) par.sl = par.pts.map((q, i) => (par.sl && par.sl[i]) || { on: false, v: OPT.roofSlope }); if (!Array.isArray(par.dz) || par.dz.length !== n) par.dz = par.pts.map((q, i) => (par.dz && par.dz[i]) || 0); if (!par.extra) par.extra = []; }
+/* v0.74 · voladís per aresta: par.ovs[i] (null = el general par.ov) */
+function roofOvs(par) { return par.pts.map((q, i) => par.ovs && par.ovs[i] != null && isFinite(par.ovs[i]) ? Math.max(0, +par.ovs[i]) : Math.max(0, +par.ov || 0)); }
+function roofHasOv(par) { return roofOvs(par).some(v => v > 0); }
+function roofFix(par) { const n = par.pts.length; if (polyArea(par.pts) < 0) { par.pts.reverse(); if (Array.isArray(par.ovs)) { const o = par.ovs.slice(); par.ovs = o.map((v, i) => o[(2 * n - 2 - i) % n]); } } if (Array.isArray(par.ovs) && par.ovs.length !== n) par.ovs = par.pts.map((q, i) => par.ovs[i] != null ? par.ovs[i] : null); if (!Array.isArray(par.sl) || par.sl.length !== n) par.sl = par.pts.map((q, i) => (par.sl && par.sl[i]) || { on: false, v: OPT.roofSlope }); if (!Array.isArray(par.dz) || par.dz.length !== n) par.dz = par.pts.map((q, i) => (par.dz && par.dz[i]) || 0); if (!par.extra) par.extra = []; }
 /* sòlids d'una coberta: { polys (la coberta), under (volum sota la cara inferior, per als murs), zmax, warn } */
 function roofSolids(model, par) {
-  roofFix(par); const zb = levelElev(model, par.lv) + (par.off || 0), t = Math.max(0.02, par.t), P = par.ov > 0 ? offsetPoly(par.pts, par.ov) : par.pts.map(q => q.slice()); let warn = null;
+  roofFix(par); const zb = levelElev(model, par.lv) + (par.off || 0), t = Math.max(0.02, par.t), P = roofHasOv(par) ? offsetPoly(par.pts, roofOvs(par)) : par.pts.map(q => q.slice()); let warn = null;
   if (par.mode === 'pts') {
     const { pts, T } = triWithPoints(P, par.extra), nb = P.length, dz = i => i < nb ? par.dz[i] || 0 : (par.extra[i - nb] ? par.extra[i - nb].z || 0 : 0), par2 = par.under === 'par';
     const zt = i => zb + t + Math.max(par2 ? -1e9 : 0.02 - t, dz(i)), zl = i => par2 ? zb + dz(i) : zb, solid = (lo, hi) => { const o = [];
@@ -185,7 +188,7 @@ function roofPanel(b, g, h) {
   b.appendChild(el('div', 'row hd', 'Coberta paramètrica')); if (g.warn) b.appendChild(el('div', 'empty', '⚠ ' + esc(g.warn)));
   h.sel('Nivell (cara inferior al ràfec)', 'lv', h.lvlOpts, v => { par.lv = +v; g.level = +v; }); h.num('Desfasament (m)', 'off', -100, 100); h.num('Gruix en vertical (m)', 't', 0.02, 5); h.num('Volada del ràfec (m)', 'ov', 0, 10);
   h.sel('Forma', 'mode', [['slope', 'Pendent per aresta (intersecció de plans)'], ['pts', 'Cotes de punts (formació de pendents)']]);
-  const hi = (a, c) => { clearPrev(); if (a) prevLine([[a[0], a[1], r.zb], [c[0], c[1], r.zb]], 0xD9480F); needRender = true; }, P = par.ov > 0 && par.mode !== 'pts' ? offsetPoly(par.pts, par.ov) : par.pts;
+  const hi = (a, c) => { clearPrev(); if (a) prevLine([[a[0], a[1], r.zb], [c[0], c[1], r.zb]], 0xD9480F); needRender = true; }, P = roofHasOv(par) && par.mode !== 'pts' ? offsetPoly(par.pts, roofOvs(par)) : par.pts;
   if (par.mode !== 'pts') {
     h.num('Alçada de tall (0 = sense)', 'cutH', 0, 100);
     const us = el('select', '', SLOPE_UNITS.map(([k, l]) => '<option value="' + k + '"' + (k === un ? ' selected' : '') + '>' + l + '</option>').join('')); us.id = 'rfUnit'; us.onchange = () => { OPT.slopeUnit = us.value; saveOpts(); renderTray(); }; h.row('Unitat de pendent', us);
@@ -194,7 +197,11 @@ function roofPanel(b, g, h) {
     par.sl.forEach((s, i) => { const a = P[i], c = P[(i + 1) % P.length], row = el('div', 'row'); row.style.gap = '6px'; row.onmouseenter = () => hi(a, c); row.onmouseleave = () => hi();
       const ck = el('input'); ck.type = 'checkbox'; ck.checked = !!s.on; ck.dataset.rfon = i; ck.title = 'Defineix pendent'; ck.onchange = () => h.up(() => { s.on = ck.checked; }); row.appendChild(ck);
       row.appendChild(el('span', 'gw', 'Aresta ' + (i + 1) + ' · ' + fmtM(Math.hypot(c[0] - a[0], c[1] - a[1]))));
-      const tx = el('input'); tx.type = 'text'; tx.value = slopeFmt(s.v, un); tx.style.width = '64px'; tx.dataset.rfsl = i; tx.title = 'Pendent: 30, 30%, 16.7°, 1/3 o 1:3'; tx.onchange = () => { const v = slopeParse(tx.value, un); if (v == null || v > 1000) { toast('Pendent no vàlid. Exemples: 30 · 30% · 16.7° · 1/3'); tx.value = slopeFmt(s.v, un); return; } h.up(() => { s.v = +v.toFixed(4); s.on = v > 0; }); }; row.appendChild(tx); b.appendChild(row); });
+      const tx = el('input'); tx.type = 'text'; tx.value = slopeFmt(s.v, un); tx.style.width = '64px'; tx.dataset.rfsl = i; tx.title = 'Pendent: 30, 30%, 16.7°, 1/3 o 1:3'; tx.onchange = () => { const v = slopeParse(tx.value, un); if (v == null || v > 1000) { toast('Pendent no vàlid. Exemples: 30 · 30% · 16.7° · 1/3'); tx.value = slopeFmt(s.v, un); return; } h.up(() => { s.v = +v.toFixed(4); s.on = v > 0; }); }; row.appendChild(tx);
+      /* v0.74 · voladís propi de l'aresta (buit = el general) */
+      const ov = el('input'); ov.type = 'number'; ov.step = 0.05; ov.min = 0; ov.style.width = '58px'; ov.dataset.rfov = i; ov.placeholder = fmt(+par.ov || 0); ov.title = 'Voladís d’aquesta aresta (m); buit = el general';
+      ov.value = par.ovs && par.ovs[i] != null ? +(+par.ovs[i]).toFixed(3) : ''; ov.onchange = () => { const v = ov.value === '' ? null : parseFloat(ov.value); if (v != null && !(v >= 0)) { ov.value = ''; return; } h.up(() => { if (!Array.isArray(par.ovs)) par.ovs = par.pts.map(() => null); par.ovs[i] = v; }); }; row.appendChild(ov); b.appendChild(row); });
+    if (typeof bmRoofOvDlg === 'function') { const ob = el('button', 'btn sm', 'Voladís per façana o espai…'); ob.id = 'rfOvDlg'; ob.onclick = () => bmRoofOvDlg(g); b.appendChild(ob); }
     b.appendChild(el('div', 'empty', 'Cota màxima: ' + fmtElev(r.zmax) + ' · passa el ratolí per una fila per veure l’aresta.'));
   } else {
     h.sel('Cara inferior', 'under', [['flat', 'Plana (gruix variable)'], ['par', 'Paral·lela (gruix constant)']]);

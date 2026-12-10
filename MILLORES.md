@@ -1,6 +1,6 @@
 # guaitaBIMup — document de millores (només pendents)
 
-Actualitzat a la v0.73.0. El que ja s'ha fet es treu d'aquí.
+Actualitzat a la v0.74.0. El que ja s'ha fet es treu d'aquí.
 
 ## Projecte (B-model) · pendents després de v0.66.0
 
@@ -8,7 +8,7 @@ Actualitzat a la v0.73.0. El que ja s'ha fet es treu d'aquí.
 - [ ] **Format de la volumetria de guaitaQuery:** s'importa JSON `{levels:[{name|elev, pts}]}` o GeoJSON amb `properties.level/elev`; confirmar el format real de Query.
 - [ ] **NN.UU. automàtiques:** ara es fan a mà o amb JSON (p. ex. sortida de guaitaAnalisiSolarCadastral); acordar l'esquema del JSON.
 - [ ] **Forjats amb forats:** el forjat paramètric no admet forats; es parteix per rectes que passen pels forats (dobles alçades).
-- [ ] **Murs sota cobertes amb la cara inferior plana:** van fins al nivell (no fins a la coberta); la coberta ha de cobrir també el gruix de les façanes perquè el retall hi arribi.
+- [ ] **Murs sota cobertes amb la cara inferior plana:** van fins al nivell (no fins a la coberta). Les cobertes fetes amb «Coberta sobre els espais» ja cobreixen el gruix de les façanes; les dibuixades a mà, cal donar-los voladís.
 - [ ] **Ajustar els espais als murs** (fase posterior del projecte): que el límit de l'espai passi a la cara interior real dels murs (superfícies útils exactes), conservant la relació espai–mur.
 - [ ] **Partides BC3** (guaitaPreus) per tipus de cara i d'element; base del modelador IFCx. *Decisió de Jordi (2026-12-10): primer millores dels modeladors; BC3, partides i altres dimensions BIM després.*
 - [ ] **IfcRelSpaceBoundary de 2n nivell** (IfcRelSpaceBoundary2ndLevel, parells de límits correspondents) i límits virtuals entre espais sense mur.
