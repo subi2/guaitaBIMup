@@ -408,7 +408,7 @@ let BM_GEN_SIG = '', BM_GEN_MODEL = null, BM_GEN_KEYS = null;
 function bmGenGroups() { const o = []; for (const g of S.model.root.groups.values()) if (g.par && g.par.bmk) o.push(g); return o; }
 function bmBuildSync(force) {
   const bm = S.model.bm, on = bm.gen.walls || bm.gen.slabs || bm.gen.cols, present = bmGenGroups();
-  const roofs = []; for (const g of S.model.root.groups.values()) if (g.par && g.par.type === 'roof') roofs.push([g.par.lv, g.par.pts]);
+  const roofs = []; for (const g of S.model.root.groups.values()) if (g.par && g.par.type === 'roof') roofs.push([g.id, g.par.lv, g.par.pts, g.par.ov, g.par.under, (g.par.sl || []).map(s => s && s.on)]);
   const sig = JSON.stringify([bm.gen, bm.ft, bm.fo, bm.str.h, bm.envMan, roofs, bm.cells.map(c => [c.id, c.lv, c.lvTop, c.pts, c.holes]), S.model.levels.map(l => [l.id, l.elev, l.role]), S.model.grids.map(g => [g.a, g.b]), bm.gen.cols ? Object.keys(bm.env).map(k => BM.envOf(bm, +k)) : 0]);
   const keys = new Set(present.map(g => g.par.bmk));
   /* model obert o restaurat (desfer/refer): es confia en el seu estat i no es regenera */
@@ -431,12 +431,17 @@ function bmRegenerate() {
   for (const g of root.groups.values()) if (g.par && g.par.type === 'comp' && g.par.host != null) { const H = root.groups.get(g.par.host); if (H && H.par && H.par.bmk) hosted.push([g, H.par.bmk]); }
   for (const g of old.values()) root.groups.delete(g.id);
   const made = new Map(), mk = (key, par, label, ifc, lv, name) => { const o = old.get(key); par.bmk = key; if (o && o.par.openings && par.type === 'wall') par.openings = o.par.openings; const g = addPar(root, par, label, ifc, lv); if (o) { g.tag = o.tag; if (o.psets) g.psets = o.psets; g.cut = o.cut; } g.name = name || label; made.set(key, g); return g; };
+  /* v0.71 · cobertes del nivell de cap: els murs generats que queden a sota hi arriben (com els murs manuals «fins a una coberta») */
+  const roofs = []; for (const g of root.groups.values()) if (g.par && g.par.type === 'roof' && g.par.pts && g.par.pts.length > 2) roofs.push({ g, mp: BM.offset([BM.ccw(g.par.pts)], Math.max(0.05, (g.par.ov || 0) + 0.05)) });
+  /* només cobertes amb la cara inferior inclinada (sota una de plana, el mur va fins al nivell) */
+  const roofOver = (lvId, p) => roofs.find(r => r.g.par.lv === lvId && r.g.par.under !== 'flat' && (r.g.par.sl || []).some(s => s && s.on) && r.mp.some(ring => BM.area(ring) > 0 && BM.pip(p, ring)));
   if (bm.gen.walls) {
     for (const sg of BM.topology(bm, L)) {
       const w = BM.wallOf(bm, sg); if (w.open) continue; const ext = sg.r == null, lv = L.find(l => l.id === sg.lv), nx = BM.nextLv(L, sg.lv);
       const h = nx ? nx.elev - lv.elev : (+bm.str.h || 3);
       /* l'eix del mur és el límit de l'espai; jo el desplaça (positiu cap a l'espai s.l) */
-      mk(sg.key, { type: 'wall', a: sg.a.slice(), b: sg.b.slice(), t: w.t, just: 'c', jo: w.off, hm: nx ? 'lvl' : 'fix', h, hl: nx ? nx.id : null, bo: 0, to: 0, lv: sg.lv, openings: [] }, ext ? 'Façana' : 'Envà', 'IfcWall', sg.lv);
+      const mid = [(sg.a[0] + sg.b[0]) / 2, (sg.a[1] + sg.b[1]) / 2], R = nx && bm.gen.roofWalls !== false ? roofOver(nx.id, mid) : null;
+      mk(sg.key, { type: 'wall', a: sg.a.slice(), b: sg.b.slice(), t: w.t, just: 'c', jo: w.off, hm: R ? 'roof' : nx ? 'lvl' : 'fix', hr: R ? R.g.id : undefined, h, hl: nx ? nx.id : null, bo: 0, to: 0, lv: sg.lv, openings: [] }, ext ? 'Façana' : 'Envà', 'IfcWall', sg.lv);
     }
   }
   if (bm.gen.slabs) {
@@ -671,7 +676,7 @@ function bmMenu() {
     { l: 'Espais', sub: [{ l: 'Converteix la cara seleccionada en espai', f: () => bmCellFromSel() }, { l: 'Divideix espais amb les línies seleccionades', f: bmCellsSplitSel }, { l: 'Uneix els espais seleccionats', f: bmCellsMerge }, { l: 'Doble alçada (activa/desactiva)', f: bmCellDouble }, { l: 'Edita l’espai seleccionat…', f: () => { const c = bmSelCells()[0]; if (c) bmCellEdit(c.id); else toast('Selecciona un espai al panell Projecte'); } }, { l: 'Esborra els espais seleccionats', f: bmCellsDelete }, { sep: 1 }, { l: 'Mostra els espais', f: () => { S.show.bmCells = S.show.bmCells === false; refreshAll(); }, ck: () => S.show.bmCells !== false }, { l: 'Mostra les etiquetes d’espai', f: () => { S.show.bmLabels = S.show.bmLabels === false; refreshAll(); }, ck: () => S.show.bmLabels !== false }] }, { sep: 1 },
     { l: 'Programa', sub: [{ l: 'Importa programa de necessitats (CSV)…', f: bmImportCSV }, { l: 'Programa i graf de relacions…', f: bmProgDlg }, { l: 'Genera esbós d’espais (tots els nivells)', f: () => bmSketch() }, { l: 'Genera esbós al nivell de treball', f: () => bmSketch(S.level) }, { l: 'Vincula espais pel nom', f: bmProgAssignByName }] }, { sep: 1 },
     { l: 'Quadre de superfícies…', f: bmAreasDlg }, { sep: 1 },
-    { l: 'Construcció', sub: [{ l: 'Genera murs', f: () => bmGenToggle('walls'), ck: () => S.model.bm && S.model.bm.gen.walls }, { l: 'Genera forjats', f: () => bmGenToggle('slabs'), ck: () => S.model.bm && S.model.bm.gen.slabs }, { l: 'Genera pilars als eixos', f: () => bmGenToggle('cols'), ck: () => S.model.bm && S.model.bm.gen.cols }, { sep: 1 }, { l: 'Tipus constructius per defecte…', f: bmTypesDlg }, { l: 'Deixa oberta la cara (murs seleccionats)', f: bmFaceOff }, { l: 'Gruix de la cara (murs seleccionats)…', f: bmFaceThick }, { l: 'Esborra les excepcions de cara', f: bmFaceReset }] }, { sep: 1 },
+    { l: 'Construcció', sub: [{ l: 'Genera murs', f: () => bmGenToggle('walls'), ck: () => S.model.bm && S.model.bm.gen.walls }, { l: 'Genera forjats', f: () => bmGenToggle('slabs'), ck: () => S.model.bm && S.model.bm.gen.slabs }, { l: 'Genera pilars als eixos', f: () => bmGenToggle('cols'), ck: () => S.model.bm && S.model.bm.gen.cols }, { l: 'Murs fins a la coberta inclinada', f: () => { const bm = bmEnsure(); pushUndo(); bm.gen.roofWalls = bm.gen.roofWalls === false; refreshAll(); }, ck: () => S.model.bm && S.model.bm.gen.roofWalls !== false }, { sep: 1 }, { l: 'Tipus constructius per defecte…', f: bmTypesDlg }, { l: 'Deixa oberta la cara (murs seleccionats)', f: bmFaceOff }, { l: 'Gruix de la cara (murs seleccionats)…', f: bmFaceThick }, { l: 'Esborra les excepcions de cara', f: bmFaceReset }] }, { sep: 1 },
     { l: 'Avaluació', sub: [{ l: 'Ajusta els espais seleccionats als eixos', f: () => bmSnapGrids(false) }, { l: 'Ajusta tots els espais als eixos', f: () => bmSnapGrids(true) }, { l: 'Mostra l’avaluació', f: () => { LAY.act[tabColOf('prj')] = 'prj'; laySave(); renderTray(); } }] }, { sep: 1 },
     { l: 'Mostra el B-model', f: () => { S.show.bm = S.show.bm === false; refreshAll(); }, ck: () => S.show.bm !== false }];
 }
