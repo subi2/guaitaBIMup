@@ -92,4 +92,11 @@ const bm6 = BM.newBM(); bm6.cells.push(BM.newCell(bm6, { name: 'S', lv: 100, pts
 const n6 = BM.snapToGrids(bm6, BM.gridsFrom([sq(0, 0, 12, 6)], 6, 0), 0.5);
 chk(n6 > 0 && near(bm6.cells[0].pts[0][0], 0) && near(BM.cellArea(bm6.cells[0]), 36), 'ajust als eixos: la cel·la queda 6×6');
 
+// coberta a dues aigües sobre una cel·la 10×6 (carener a y = 3, alero a z = 3, pendent 50 %)
+const pl1 = { a: 0, b: 0.5, c: 3 }, pl2 = { a: 0, b: -0.5, c: 6 };
+const RP = BM.roofPieces([sq(0, 0, 10, 6)], [pl1, pl2]);
+chk(RP.length === 2 && near(BM.area(RP[0].outer), 30) && near(BM.area(RP[1].outer), 30), 'coberta a dues aigües: 2 peces de 30 m²');
+const vol = RP.reduce((s, p) => s + BM.pieceVolume(p, 0, 3), 0);
+chk(near(vol, 10 * 6 * 3 + 0.5 * 6 * 1.5 * 10), 'volum sota coberta = 180 + 45 = 225 (' + vol.toFixed(3) + ')');
+const pf = BM.planeFromFace([0, -0.4472136, 0.8944272], [0, 0, 3]); chk(pf && near(pf.b, 0.5) && near(pf.c, 3), 'pla des d’una cara (normal i punt)');
 console.log('\n' + ok + ' OK · ' + fail + ' FAIL'); process.exit(fail ? 1 : 0);

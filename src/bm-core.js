@@ -285,6 +285,32 @@ const BM = (() => {
     return parts.length ? unionAll(parts) : [];
   }
 
+  /* ---------- adaptació a coberta ----------
+     plans z = a·x + b·y + c (cara inferior de la coberta); la superfície és el mínim dels plans
+     (cobertes convexes: a dues aigües, a quatre, d'un pendent). Retorna peces amb el seu pla. */
+  const planeZ = (pl, p) => pl.a * p[0] + pl.b * p[1] + pl.c;
+  function halfPlane(n, k, R) { /* {p : n·p <= k} dins un quadrat de costat 2R */
+    const L = Math.hypot(n[0], n[1]); if (L < 1e-12) return k >= 0 ? [[-R, -R], [R, -R], [R, R], [-R, R]] : null;
+    const u = [n[0] / L, n[1] / L], t = [-u[1], u[0]], o = [u[0] * k / L, u[1] * k / L];
+    const P = (s, w) => [o[0] + t[0] * s + u[0] * w, o[1] + t[1] * s + u[1] * w];
+    return [P(-R, -2 * R), P(R, -2 * R), P(R, 0), P(-R, 0)];
+  }
+  function roofPieces(mp, planes) {
+    mp = norm(mp); if (!planes || !planes.length) return pieces(mp).map(p => Object.assign(p, { plane: null }));
+    const b = bbox(mp), R = 4 * (Math.abs(b[0]) + Math.abs(b[1]) + Math.abs(b[2]) + Math.abs(b[3]) + 10), out = [];
+    planes.forEach((pi, i) => {
+      let reg = mp;
+      for (let j = 0; j < planes.length && reg.length; j++) { if (j === i) continue; const pj = planes[j];
+        /* pi(p) <= pj(p)  ⇔  (ai−aj)x + (bi−bj)y <= cj − ci  (empat: guanya l'índex menor) */
+        const hp = halfPlane([pi.a - pj.a, pi.b - pj.b], pj.c - pi.c + (j < i ? -1e-9 : 1e-9), R); if (!hp) { reg = []; break; } reg = inter(reg, [hp]); }
+      for (const pc of pieces(reg)) out.push(Object.assign(pc, { plane: pi }));
+    });
+    return out;
+  }
+  function planeFromFace(n, p) { if (Math.abs(n[2]) < 1e-6) return null; return { a: -n[0] / n[2], b: -n[1] / n[2], c: p[2] + (n[0] * p[0] + n[1] * p[1]) / n[2] }; }
+  /* volum d'una cel·la entre z0 i el pla (o z1 si no n'hi ha); l'alçada mitjana d'un pla sobre un polígon és la del centroide */
+  function pieceVolume(pc, z0, z1) { const A = mpArea([pc.outer].concat(pc.holes)); if (!pc.plane) return A * (z1 - z0); const c = centroid(pc.outer); return A * Math.max(0, planeZ(pc.plane, c) - z0); }
+
   /* ---------- programa de necessitats ---------- */
   function parseCSV(text) {
     text = String(text || '').replace(/^﻿/, ''); const lines = text.split(/\r?\n/).filter(l => l.trim()); if (!lines.length) return [];
@@ -430,7 +456,7 @@ const BM = (() => {
   return { SC, area, mpArea, ccw, cw, cleanRing, union, unionAll, diff, inter, offset, pieces, pip, centroid, bbox, rot,
     newBM, fixBM, principalAngle, buildable, levelsFrom, gridsFrom, parseGML, parseUrbJSON,
     sortLv, nextLv, cellTop, cellSpan, cellsAt, floorLevels, envDefault, envOf, envOp,
-    cellMP, cellArea, newCell, cellAdd, splitMP, cellsSplit, cellsMerge, cellDouble, topology, slabRegion,
+    cellMP, cellArea, newCell, cellAdd, roofPieces, planeFromFace, planeZ, pieceVolume, splitMP, cellsSplit, cellsMerge, cellDouble, topology, slabRegion,
     parseCSV, graph, bubbles, graphOrder, sketch, progCompare, evaluate, snapToGrids, distLine };
 })();
 if (typeof module !== 'undefined') module.exports = BM;
