@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
 SPDX-License-Identifier: AGPL-3.0-only
-guaitaBIMup Espai v0.69.0 (evolució de guaitaBIMup) — © SBS BiM Consulting, Jordi Subirós
+guaitaBIMup Espai v0.70.0 (evolució de guaitaBIMup) — © SBS BiM Consulting, Jordi Subirós
 Inclou Three.js r160 (MIT) © 2010-2023 three.js authors i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010-2023.
 -->
-<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>guaitaBIMup Espai v0.69.0</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>guaitaBIMup Espai v0.70.0</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
 <style>
 :root{
   --ink:#0E1116; --panel:#171B21; --panel-2:#1E232B; --panel-3:#252B34; --line:#2A313B;
@@ -5881,7 +5881,7 @@ const BM = (() => {
    inferència i selecció de punts.
    ============================================================ */
 'use strict';
-const VERSION = '0.69.0';
+const VERSION = '0.70.0';
 const APPNAME = 'guaitaBIMup Espai'; /* v0.67 · nom visible (internament continua sent guaitaBIMup) */
 const V = K.V;
 const $ = id => document.getElementById(id);
@@ -13543,6 +13543,48 @@ function bmSpaceEls() {
       ps: { Pset_SpaceCommon: { Reference: c.fn || '' }, Pset_guaitaBIMup_Espai: Object.assign({ Funcio: c.fn || '', Superficie: +A.toFixed(3), Volum: +bmCellVolume(c).toFixed(3) }, r && r.area ? { SuperficieObjectiu: r.area } : {}) } });
   }
   return out;
+}
+
+/* ---------- agafadors dels espais (v0.70) ----------
+   Vèrtexs i arestes de l'espai seleccionat. Els vèrtexs coincidents dels espais veïns del mateix nivell
+   es mouen alhora (el límit compartit es manté); en deixar-lo anar, l'espai s'encaixa amb els altres. */
+function bmGripPartners(c, p) {
+  const L = bmLv(), span = BM.cellSpan(c, L), out = [];
+  for (const o of S.model.bm.cells) { if (o === c || !BM.cellSpan(o, L).some(x => span.includes(x))) continue;
+    for (const ring of [o.pts].concat(o.holes || [])) ring.forEach((q, k) => { if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6) out.push([ring, k]); }); }
+  return out;
+}
+function bmGripDefs(c) {
+  const z = bmCellZ(c)[0], P = c.pts, n = P.length, out = [], W = q => [q[0], q[1], z];
+  const end = () => { const bm = S.model.bm; c.pts = BM.ccw(BM.cleanRing(c.pts)); for (const o of bm.cells) { o.pts = BM.ccw(BM.cleanRing(o.pts)); }
+    if (BM.cellArea(c) < 0.01) { bm.cells.splice(bm.cells.indexOf(c), 1); S.bmSel.clear(); toast('L’espai ha quedat sense superfície i s’ha esborrat'); refreshAll(); return; }
+    bm.cells.splice(bm.cells.indexOf(c), 1); BM.cellAdd(bm, c, bmLv()); bm.cells = bm.cells.filter(o => BM.cellArea(o) >= 0.01); refreshAll(); };
+  const delV = i => { if (c.pts.length <= 3) { toast('Un espai necessita almenys tres vèrtexs'); return; } pushUndo(); c.pts.splice(i, 1); end(); };
+  const split = i => { pushUndo(); const a = c.pts[i], b = c.pts[(i + 1) % c.pts.length]; c.pts.splice(i + 1, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); refreshAll(); };
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[(i + 1) % n], a0 = a.slice(), b0 = b.slice(), pa = bmGripPartners(c, a0), pb = bmGripPartners(c, b0), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    out.push({ key: 'cv' + i, cls: 'v', p: W(a), mode: 'xy', z, title: 'Arrossega el vèrtex de l’espai (els veïns el segueixen; s’enganxa als eixos) · Alt+clic: esborra', del: () => delV(i), end,
+      set: q => { c.pts[i] = [q[0], q[1]]; for (const [r, k] of pa) r[k] = [q[0], q[1]]; } });
+    const e = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(e[0], e[1]) || 1, nn = [e[1] / l, -e[0] / l];
+    out.push({ key: 'ce' + i, cls: 'e', p: W(m), mode: 'xy', z, title: 'Arrossega l’aresta en paral·lel · doble clic: afegeix un vèrtex', split: () => split(i), end,
+      set: q => { const d = (q[0] - m[0]) * nn[0] + (q[1] - m[1]) * nn[1], A = [a0[0] + nn[0] * d, a0[1] + nn[1] * d], B = [b0[0] + nn[0] * d, b0[1] + nn[1] * d]; c.pts[i] = A; c.pts[(i + 1) % c.pts.length] = B; for (const [r, k] of pa) r[k] = A.slice(); for (const [r, k] of pb) r[k] = B.slice(); } });
+  }
+  return out;
+}
+if (typeof gripTarget === 'function') {
+  const _gT = gripTarget; gripTarget = function () { const r = _gT.apply(this, arguments); if (r) return r;
+    if (S.tool !== 'select' || selCount() || !S.bmSel || S.bmSel.size !== 1 || !S.model.bm) return null; const c = S.model.bm.cells.find(x => S.bmSel.has(x.id)); return c ? { g: { __cell: c }, c: S.model.root, off: [0, 0, 0] } : null; };
+  const _gD = gripDefs; gripDefs = function (g, off) { return g && g.__cell ? bmGripDefs(g.__cell) : _gD.apply(this, arguments); };
+  const _gU = gripUp; gripUp = function () { const D = GRIP.drag; _gU.apply(this, arguments); if (D && D.moved && D.d.end) D.d.end(); };
+  /* enganxament: a més dels punts del model, vèrtexs d'altres espais i els eixos (projecció perpendicular) */
+  const _gS = gripSnap; gripSnap = function (mx, my, d) {
+    let best = _gS.apply(this, arguments); const t = gripTarget(); if (!t || !t.g || !t.g.__cell || !S.model.bm) return best;
+    const sd = p => { const s = toScreen(p); return s.z > 1 ? Infinity : Math.hypot(s.x - mx, s.y - my); }; let bd = best ? sd([best.p[0], best.p[1], d.z]) : 11;
+    for (const o of S.model.bm.cells) { if (o === t.g.__cell) continue; for (const q of o.pts) { const dd = sd([q[0], q[1], d.z]); if (dd < bd - 0.5) { bd = dd; best = { p: q.slice(), label: 'Vèrtex de «' + o.name + '»' }; } } }
+    if (!best && S.show.grids) { const ray = mouseRay(mx, my); if (Math.abs(ray.d[2]) > 1e-6) { const k = (d.z - ray.o[2]) / ray.d[2], q = [ray.o[0] + ray.d[0] * k, ray.o[1] + ray.d[1] * k];
+      for (const g of S.model.grids) { const pr = (() => { const dd = [g.b[0] - g.a[0], g.b[1] - g.a[1]], L2 = dd[0] * dd[0] + dd[1] * dd[1] || 1, tt = ((q[0] - g.a[0]) * dd[0] + (q[1] - g.a[1]) * dd[1]) / L2; return [g.a[0] + dd[0] * tt, g.a[1] + dd[1] * tt]; })();
+        const ds = sd([pr[0], pr[1], d.z]); if (ds < 8) { best = { p: pr, label: 'Sobre l’eix ' + g.name }; break; } } } }
+    return best; };
 }
 
 /* ---------- quadre de superfícies (v0.68) ---------- */
