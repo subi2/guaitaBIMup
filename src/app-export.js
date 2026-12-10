@@ -157,7 +157,7 @@ function buildIFC(els, opt) {
   E('IFCRELAGGREGATES(' + G('agg3') + ',' + oh + ',$,$,' + bld + ',(' + [...stor.values()].map(s => s.id).join(',') + '))');
   const styles = new Map(); const styleOf = hex => { let s = styles.get(hex); if (!s) { const c = hexRGB(hex), col = E('IFCCOLOURRGB($,' + rf(c[0]) + ',' + rf(c[1]) + ',' + rf(c[2]) + ')'), rd = E('IFCSURFACESTYLERENDERING(' + col + ',$,$,$,$,$,$,$,.NOTDEFINED.)'); s = E('IFCSURFACESTYLE(' + stepStr(hex) + ',.BOTH.,(' + rd + '))'); styles.set(hex, s); } return s; };
   let count = 0, proxies = 0, openShells = 0; const idOf = new Map(), PARS = parById(), have = new Set(els.map(e => e.id));
-  const PENDF = []; els = els.concat(openingEls().filter(o => have.has(o.voids) || o.fills));
+  const PENDF = []; els = els.concat(openingEls().filter(o => have.has(o.voids) || o.fills)); if (typeof bmSpaceEls === 'function' && opt.spaces !== false) els = els.concat(bmSpaceEls());
   for (const el of els) {
     if (el.fills && !idOf.has(el.fills)) continue;
     const lv = elLevel(el), st = stor.get(lv ? lv.id : levels[0].id) || [...stor.values()][0], dz = [0, 0, st.elev];
