@@ -352,3 +352,10 @@ kbd{font-family:var(--mono);font-size:11px;background:var(--panel-3);border:1px 
 .bmev:hover{background:var(--panel-2)}
 .bmev.err>i{color:var(--danger)}.bmev.warn>i{color:var(--warn)}.bmev.ok>i{color:var(--accent)}.bmev.info>i{color:var(--dim)}
 .bmev>i{font-style:normal}
+.bmtab{width:100%;border-collapse:collapse;font-size:12px}
+.bmtab th{text-align:left;color:var(--dim);font-weight:500;border-bottom:1px solid var(--line);padding:3px 4px}
+.bmtab td{padding:3px 4px;border-bottom:1px solid var(--panel-3)}
+.bmtab .num{text-align:right;font-family:var(--mono)}
+.bmtab .warn{color:var(--warn)}.bmtab .ok{color:var(--accent)}
+.bmgraph{background:var(--ink);border:1px solid var(--line);border-radius:8px}
+.bmtab .num{white-space:nowrap}

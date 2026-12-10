@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
 SPDX-License-Identifier: AGPL-3.0-only
-guaitaBIMup v0.63.0 — © SBS BiM Consulting, Jordi Subirós
+guaitaBIMup v0.64.0 — © SBS BiM Consulting, Jordi Subirós
 Inclou Three.js r160 (MIT) © 2010-2023 three.js authors i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010-2023.
 -->
-<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>guaitaBIMup v0.63.0</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>guaitaBIMup v0.64.0</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%23111318'/><polygon points='110,250 250,250 250,110 110,170' fill='%23D7F74A'/><polygon points='262,250 402,250 402,170 262,110' fill='%23FF2DCB'/><rect x='110' y='262' width='140' height='140' fill='%2300E5FF'/><rect x='262' y='262' width='140' height='140' fill='%23FFE100'/></svg>" type="image/svg+xml">
 <style>
 :root{
   --ink:#0E1116; --panel:#171B21; --panel-2:#1E232B; --panel-3:#252B34; --line:#2A313B;
@@ -360,6 +360,13 @@ kbd{font-family:var(--mono);font-size:11px;background:var(--panel-3);border:1px 
 .bmev:hover{background:var(--panel-2)}
 .bmev.err>i{color:var(--danger)}.bmev.warn>i{color:var(--warn)}.bmev.ok>i{color:var(--accent)}.bmev.info>i{color:var(--dim)}
 .bmev>i{font-style:normal}
+.bmtab{width:100%;border-collapse:collapse;font-size:12px}
+.bmtab th{text-align:left;color:var(--dim);font-weight:500;border-bottom:1px solid var(--line);padding:3px 4px}
+.bmtab td{padding:3px 4px;border-bottom:1px solid var(--panel-3)}
+.bmtab .num{text-align:right;font-family:var(--mono)}
+.bmtab .warn{color:var(--warn)}.bmtab .ok{color:var(--accent)}
+.bmgraph{background:var(--ink);border:1px solid var(--line);border-radius:8px}
+.bmtab .num{white-space:nowrap}
 
 </style></head><body>
 <header>
@@ -5812,7 +5819,7 @@ const BM = (() => {
    inferència i selecció de punts.
    ============================================================ */
 'use strict';
-const VERSION = '0.63.0';
+const VERSION = '0.64.0';
 const V = K.V;
 const $ = id => document.getElementById(id);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -13017,7 +13024,12 @@ function bmRender() {
 /* ---------- espais (v0.63) ---------- */
 S.bmSel = new Set();
 const BM_FN_COLS = ['#D7F74A', '#FF2DCB', '#00E5FF', '#FFE100', '#FF8A3D', '#8C7CFF', '#3DDC97', '#FF5E7A', '#5EB1FF', '#C9A26B'];
-function bmFnColor(fn) { let h = 0; for (const ch of String(fn || '—')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return BM_FN_COLS[h % BM_FN_COLS.length]; }
+/* colors per funció: per ordre d'aparició al programa i als espais (sense col·lisions fins a 10 funcions) */
+function bmFnColor(fn) {
+  const bm = S.model && S.model.bm, k = String(fn || '—').toLowerCase();
+  if (bm) { const seen = []; for (const x of bm.prog.rows.map(r => r.fn || r.name).concat(bm.cells.map(c => c.fn || c.name))) { const t = String(x || '—').toLowerCase(); if (!seen.includes(t)) seen.push(t); } const i = seen.indexOf(k); if (i >= 0) return BM_FN_COLS[i % BM_FN_COLS.length]; }
+  let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return BM_FN_COLS[h % BM_FN_COLS.length];
+}
 const BM_MATS = new Map();
 function bmCellMat(col, sel) { const k = col + sel; if (!BM_MATS.has(k)) BM_MATS.set(k, [new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: sel ? 0.55 : 0.28, depthWrite: false, side: THREE.DoubleSide }), new THREE.LineBasicMaterial({ color: sel ? 0xffffff : col, transparent: true, opacity: sel ? 1 : 0.8 })]); return BM_MATS.get(k); }
 function bmCellZ(c) { const L = bmLv(), b = L.find(l => l.id === c.lv), t = BM.cellTop(c, L); const z0 = b ? b.elev : 0; return [z0, t ? t.elev : z0 + (+S.model.bm.str.h || 3)]; }
@@ -13223,6 +13235,71 @@ function bmStructDlg() {
   $('bmGen').onclick = () => { read(); $('dlg').classList.remove('show'); bmGenerateStructure(); };
 }
 
+/* ---------- programa de necessitats (v0.64) ---------- */
+function bmImportCSV() {
+  bmPickFile('.csv,.tsv,.txt,text/csv', (txt, name) => {
+    const rows = BM.parseCSV(txt); if (!rows.length) { toast('No s’ha trobat cap espai a «' + name + '»'); return; }
+    const bm = bmEnsure(); pushUndo(); bm.prog.rows = rows; bm.prog.src = name; for (const c of bm.cells) if (c.prog != null && !rows.some(r => r.id === c.prog)) c.prog = null;
+    refreshAll(); toast('Programa importat: ' + rows.length + ' espais · ' + bmArea(rows.reduce((s, r) => s + (r.area || 0), 0))); bmProgDlg();
+  });
+}
+/* nivell d'una fila del programa: nom del nivell, índex de planta (0 = PB) o «PB», «P1»… */
+function bmRowLevel(r) {
+  const F = BM.floorLevels(bmLv()), t = String(r.lv || '').trim().toLowerCase(); if (!F.length) return null; if (!t) return F[0];
+  const byName = F.find(l => l.name.toLowerCase() === t); if (byName) return byName;
+  if (/^(pb|pl?\.?\s*baixa|planta baja|baja|bajos|ground|0)$/.test(t)) return F[0];
+  const m = /(-?\d+)/.exec(t); if (m) { const k = +m[1]; if (k >= 0 && k < F.length) return F[k]; }
+  return F[0];
+}
+function bmGridLines() { return S.model.grids.map(g => ({ a: g.a, b: g.b })); }
+/* esbós: per a cada nivell, reparteix la regió lliure (envolvent menys espais manuals) entre les files del programa */
+function bmSketch(onlyLv) {
+  const bm = bmEnsure(); if (!bm.prog.rows.length) { toast('Importa primer un programa de necessitats (CSV)'); return; }
+  pushUndo(); const L = bmLv(), g = BM.graph(bm.prog.rows), byLv = new Map(); let made = 0, warn = [];
+  for (const r of bm.prog.rows) { const l = bmRowLevel(r); if (!l || (onlyLv != null && l.id !== onlyLv)) continue; if (!byLv.has(l.id)) byLv.set(l.id, []); byLv.get(l.id).push(r); }
+  for (const [lid, rows] of byLv) {
+    bm.cells = bm.cells.filter(c => !(c.lv === lid && c.auto));
+    let reg = BM.envOf(bm, lid); if (!reg.length && bm.site.pts) reg = BM.buildable(bm.site.pts, bm.urb, bm.site.front);
+    const man = BM.cellsAt(bm, lid, L).map(BM.cellMP); if (man.length) reg = BM.diff(reg, BM.unionAll(man));
+    const RA = BM.mpArea(reg), need = rows.reduce((s, r) => s + (r.area || 10), 0); if (RA < 0.5) { warn.push((L.find(l => l.id === lid) || {}).name + ': sense superfície lliure'); continue; }
+    if (need > RA * 1.02) warn.push((L.find(l => l.id === lid) || {}).name + ': programa ' + fmt(need, 2) + ' m² > lliure ' + fmt(RA, 2) + ' m²');
+    const ord = BM.graphOrder(g, rows.map(r => r.id)), items = ord.map(id => { const r = rows.find(x => x.id === id); return { id, area: r.area || 10 }; });
+    /* si sobra superfície, una peça «Espai lliure» (circulacions, reserva) evita inflar el programa */
+    if (RA > need * 1.05) items.push({ id: -1, area: RA - need });
+    for (const pc of BM.sketch(reg, items, bmGridAngle(bm), bmGridLines(), Math.min(0.8, (+bm.str.span || 6) / 6))) {
+      const r = rows.find(x => x.id === pc.item.id), c = r ? BM.newCell(bm, { name: r.name, fn: r.fn, lv: lid, pts: pc.outer, prog: r.id }) : BM.newCell(bm, { name: 'Espai lliure', fn: 'Lliure', lv: lid, pts: pc.outer });
+      c.holes = pc.holes.map(BM.cw); c.auto = true; bm.cells.push(c); if (r) made++;
+    }
+  }
+  refreshAll(); toast(made + ' espais generats des del programa' + (warn.length ? ' · ' + warn.join(' · ') : ''));
+}
+function bmProgAssignByName() {
+  const bm = bmEnsure(); pushUndo(); let n = 0; const low = s => String(s || '').toLowerCase().trim();
+  for (const c of bm.cells) { if (c.prog != null) continue; const r = bm.prog.rows.find(r => low(r.name) === low(c.name) && !bm.cells.some(o => o.prog === r.id)); if (r) { c.prog = r.id; if (!c.fn) c.fn = r.fn; n++; } }
+  refreshAll(); toast(n + ' espais vinculats al programa pel nom');
+}
+function bmGraphSVG(bm, W, H) {
+  const g = BM.graph(bm.prog.rows); if (!g.nodes.length) return '<p class="dim">Sense programa.</p>';
+  const P = BM.bubbles(g, 300), rad = n => Math.sqrt(n.area / Math.PI), xs = [], ys = [];
+  for (const n of g.nodes) { const p = P.get(n.id), r = rad(n); xs.push(p[0] - r, p[0] + r); ys.push(p[1] - r, p[1] + r); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min((W - 20) / (x1 - x0 || 1), (H - 20) / (y1 - y0 || 1));
+  const T = p => [10 + (p[0] - x0) * k, 10 + (p[1] - y0) * k], cmp = new Map(BM.progCompare(bm).map(x => [x.row.id, x]));
+  let s = '<svg class="bmgraph" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+  for (const l of g.links) { const a = T(P.get(l.s)), b = T(P.get(l.t)); s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (l.k === 'far' ? '#FF5E5E' : '#D6FB41') + '" stroke-width="' + (l.k === 'adj' ? 2.5 : 1.2) + '"' + (l.k === 'adj' ? '' : ' stroke-dasharray="' + (l.k === 'far' ? '2 4' : '6 4') + '"') + '/>'; }
+  for (const n of g.nodes) { const p = T(P.get(n.id)), r = Math.max(6, rad(n) * k), c = cmp.get(n.id), done = c && c.cells.length;
+    s += '<g><circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + r + '" fill="' + bmFnColor(n.fn || n.name) + '" fill-opacity="' + (done ? 0.75 : 0.3) + '" stroke="#0E1116"/><text x="' + p[0] + '" y="' + (p[1] + 4) + '" text-anchor="middle" font-size="11" fill="#E7EAEE">' + esc(n.name) + '</text></g>'; }
+  return s + '</svg>';
+}
+function bmProgDlg() {
+  const bm = bmEnsure(), cmp = BM.progCompare(bm), tot = bm.prog.rows.reduce((s, r) => s + (r.area || 0), 0), real = cmp.reduce((s, x) => s + x.real, 0);
+  const rows = cmp.map(x => { const d = x.dev, cls = d == null ? '' : Math.abs(d) > 0.15 ? 'warn' : 'ok', l = bmRowLevel(x.row);
+    return '<tr><td><b style="display:inline-block;width:9px;height:9px;border-radius:2px;background:' + bmFnColor(x.row.fn || x.row.name) + '"></b> ' + esc(x.row.name) + '</td><td class="dim">' + esc(x.row.fn || '') + '</td><td>' + esc(l ? l.name : '') + '</td><td class="num">' + (x.row.area != null ? fmt(x.row.area, 2) : '—') + '</td><td class="num">' + (x.cells.length ? fmt(x.real, 2) : '—') + '</td><td class="num ' + cls + '">' + (d == null || !x.cells.length ? '' : (d > 0 ? '+' : '') + fmt(d * 100, 2) + ' %') + '</td></tr>'; }).join('');
+  dlg('<h3>Programa de necessitats' + (bm.prog.src ? ' <span class="dim">· ' + esc(bm.prog.src) + '</span>' : '') + '</h3><div class="bmgrid"><div><table class="bmtab"><tr><th>Espai</th><th>Funció</th><th>Nivell</th><th>Objectiu m²</th><th>Real m²</th><th>Desv.</th></tr>' + rows + '<tr><th colspan="3">Total</th><th class="num">' + fmt(tot, 2) + '</th><th class="num">' + fmt(real, 2) + '</th><th></th></tr></table>' +
+    '<p class="dim" style="margin-top:8px">CSV: columnes nom, funció, superfície (m²) o volum (m³), nivell, quantitat i relacions (adjacent, a prop, lluny; diversos noms separats per «|»). Separador «;» o «,».</p></div><div>' + bmGraphSVG(bm, 400, 360) + '<p class="dim">— adjacent · - - a prop · ··· lluny · ple = ja té espai</p></div></div>' +
+    '<div class="bmbtns"><button class="btn" id="bpCsv">Importa CSV…</button><button class="btn" id="bpName">Vincula espais pel nom</button><button class="btn acc" id="bpSk">Genera esbós d’espais</button></div>');
+  $('bpCsv').onclick = bmImportCSV; $('bpName').onclick = () => { bmProgAssignByName(); bmProgDlg(); }; $('bpSk').onclick = () => { $('dlg').classList.remove('show'); bmSketch(); };
+}
+
 /* ---------- panell «Projecte» ---------- */
 function bmPanel(b) {
   const bm = bmEnsure(), sA = bm.site.pts ? Math.abs(BM.area(bm.site.pts)) : 0;
@@ -13232,7 +13309,9 @@ function bmPanel(b) {
     '<div class="bmbtns"><button class="btn sm" data-a="str">Estructurador…</button><button class="btn sm" data-a="gen">Genera nivells i eixos</button></div>') +
     sec('Envolvent', bmEnvTable(bm) + '<div class="bmbtns"><button class="btn sm" data-a="eadd" title="Afegeix la cara horitzontal seleccionada a l’envolvent del nivell de treball">+ cara</button><button class="btn sm" data-a="esub" title="Resta la cara seleccionada de l’envolvent del nivell de treball">− cara</button><button class="btn sm" data-a="ereset" title="Torna a l’envolvent automàtica (urbanisme) del nivell de treball">Automàtica</button><button class="btn sm" data-a="eup" title="Copia l’envolvent del nivell de treball als nivells superiors">Copia amunt</button></div>');
   b.innerHTML += sec('Espais', bmCellsTable(bm) + '<div class="bmbtns"><button class="btn sm" data-a="cnew" title="Converteix les cares horitzontals seleccionades en espais del nivell de treball (encaix: l’espai nou retalla els existents)">Cara → espai</button><button class="btn sm" data-a="csplit" title="Divideix els espais amb les línies seleccionades">Divideix</button><button class="btn sm" data-a="cmerge">Uneix</button><button class="btn sm" data-a="cdbl" title="Doble alçada: l’espai travessa el nivell superior">Doble alçada</button><button class="btn sm" data-a="cdel">Esborra</button></div>');
-  b.querySelectorAll('button[data-a]').forEach(x => x.onclick = () => ({ str: bmStructDlg, gen: bmGenerateStructure, eadd: () => bmEnvOp('add'), esub: () => bmEnvOp('sub'), ereset: () => bmEnvOp('reset'), eup: bmEnvCopyUp, cnew: () => bmCellFromSel(), csplit: bmCellsSplitSel, cmerge: bmCellsMerge, cdbl: bmCellDouble, cdel: bmCellsDelete })[x.dataset.a]());
+  { const cmp = BM.progCompare(bm), tot = bm.prog.rows.reduce((s, r) => s + (r.area || 0), 0), real = cmp.reduce((s, x) => s + x.real, 0), miss = cmp.filter(x => !x.cells.length).length;
+    b.innerHTML += sec('Programa', (bm.prog.rows.length ? kv([['Espais', bm.prog.rows.length + (miss ? ' · ' + miss + ' sense assignar' : '')], ['Objectiu', bmArea(tot)], ['Real', bmArea(real)]]) : '<p class="dim">Importa un CSV amb el programa de necessitats.</p>') + '<div class="bmbtns"><button class="btn sm" data-a="pcsv">Importa CSV…</button><button class="btn sm" data-a="pdlg">Programa i graf…</button><button class="btn sm" data-a="psk">Genera esbós</button></div>'); }
+  b.querySelectorAll('button[data-a]').forEach(x => x.onclick = () => ({ str: bmStructDlg, gen: bmGenerateStructure, eadd: () => bmEnvOp('add'), esub: () => bmEnvOp('sub'), ereset: () => bmEnvOp('reset'), eup: bmEnvCopyUp, cnew: () => bmCellFromSel(), csplit: bmCellsSplitSel, cmerge: bmCellsMerge, cdbl: bmCellDouble, cdel: bmCellsDelete, pcsv: bmImportCSV, pdlg: bmProgDlg, psk: () => bmSketch() })[x.dataset.a]());
   b.querySelectorAll('.bmrow[data-c]').forEach(r => { const id = +r.dataset.c; r.onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { S.bmSel.has(id) ? S.bmSel.delete(id) : S.bmSel.add(id); } else S.bmSel = new Set([id]); bmRender(); renderTray(); }; r.ondblclick = () => bmCellEdit(id); });
   b.querySelectorAll('.bmrow[data-lv]').forEach(r => r.onclick = () => { setLevel(+r.dataset.lv); });
 }
@@ -13246,6 +13325,7 @@ function bmMenu() {
   return [{ l: 'Estructurador…', f: bmStructDlg }, { l: 'Parcel·la', sub: [{ l: 'Des de la cara seleccionada', f: bmSiteFromSel }, { l: 'Importa GML del Cadastre…', f: bmImportGML }] }, { l: 'Importa paràmetres urbanístics (JSON)…', f: bmImportUrb }, { l: 'Genera nivells i eixos', f: bmGenerateStructure }, { sep: 1 },
     { l: 'Envolvent', sub: [{ l: 'Afegeix la cara seleccionada (nivell de treball)', f: () => bmEnvOp('add') }, { l: 'Resta la cara seleccionada (nivell de treball)', f: () => bmEnvOp('sub') }, { l: 'Substitueix per la cara seleccionada', f: () => bmEnvOp('set') }, { l: 'Buida el nivell de treball', f: () => bmEnvOp('clear') }, { l: 'Torna a l’envolvent automàtica', f: () => bmEnvOp('reset') }, { sep: 1 }, { l: 'Copia als nivells superiors', f: bmEnvCopyUp }, { l: 'Importa volumetria (JSON / GeoJSON)…', f: bmImportEnv }, { sep: 1 }, { l: 'Mostra l’envolvent', f: () => { S.show.bmEnv = S.show.bmEnv === false; refreshAll(); }, ck: () => S.show.bmEnv !== false }] }, { sep: 1 },
     { l: 'Espais', sub: [{ l: 'Converteix la cara seleccionada en espai', f: () => bmCellFromSel() }, { l: 'Divideix espais amb les línies seleccionades', f: bmCellsSplitSel }, { l: 'Uneix els espais seleccionats', f: bmCellsMerge }, { l: 'Doble alçada (activa/desactiva)', f: bmCellDouble }, { l: 'Edita l’espai seleccionat…', f: () => { const c = bmSelCells()[0]; if (c) bmCellEdit(c.id); else toast('Selecciona un espai al panell Projecte'); } }, { l: 'Esborra els espais seleccionats', f: bmCellsDelete }, { sep: 1 }, { l: 'Mostra els espais', f: () => { S.show.bmCells = S.show.bmCells === false; refreshAll(); }, ck: () => S.show.bmCells !== false }] }, { sep: 1 },
+    { l: 'Programa', sub: [{ l: 'Importa programa de necessitats (CSV)…', f: bmImportCSV }, { l: 'Programa i graf de relacions…', f: bmProgDlg }, { l: 'Genera esbós d’espais (tots els nivells)', f: () => bmSketch() }, { l: 'Genera esbós al nivell de treball', f: () => bmSketch(S.level) }, { l: 'Vincula espais pel nom', f: bmProgAssignByName }] }, { sep: 1 },
     { l: 'Mostra el B-model', f: () => { S.show.bm = S.show.bm === false; refreshAll(); }, ck: () => S.show.bm !== false }];
 }
 
