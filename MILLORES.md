@@ -1,6 +1,6 @@
 # guaitaBIMup — document de millores (només pendents)
 
-Actualitzat a la v0.72.0. El que ja s'ha fet es treu d'aquí.
+Actualitzat a la v0.72.1. El que ja s'ha fet es treu d'aquí.
 
 ## Projecte (B-model) · pendents després de v0.66.0
 
@@ -11,6 +11,7 @@ Actualitzat a la v0.72.0. El que ja s'ha fet es treu d'aquí.
 - [ ] **Murs sota cobertes amb la cara inferior plana:** van fins al nivell (no fins a la coberta); la coberta ha de cobrir també el gruix de les façanes perquè el retall hi arribi.
 - [ ] **Partides BC3** (guaitaPreus) per tipus de cara i d'element; base del modelador IFCx.
 - [ ] **IfcRelSpaceBoundary de 2n nivell** (IfcRelSpaceBoundary2ndLevel, parells de límits correspondents) i límits virtuals entre espais sense mur.
+- [ ] **GlobalId de l'IFC (anterior al B-model):** `ifcGuid` parteix d'un hash de 32 bits; en models molt grans hi pot haver col·lisions. Ampliar-lo a 128 bits canviaria tots els GlobalId respecte a les exportacions anteriors: decidir-ho.
 - [ ] **Quadre de superfícies:** les cantonades dels murs que entren a l'espai es descompten dues vegades (error de t²/4 per cantonada); superfície computable segons normativa (coeficients per terrasses, alçades lliures < 1,50 m…).
 - [ ] **Esbós automàtic:** les desviacions de superfície poden arribar al 40–50 % en espais petits quan els talls s'ajusten als eixos; provar talls lliures + ajust posterior.
 - [ ] **Eixos girats que no són paral·lels després de moure'ls:** els espais només segueixen desplaçaments paral·lels.

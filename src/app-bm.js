@@ -410,11 +410,13 @@ function bmGenGroups() { const o = []; for (const g of S.model.root.groups.value
 function bmHarvestEdits(bm, present) {
   for (const g of present) { const p = g.par, o = p._bm; if (p.type !== 'wall' || !o) continue; let ch = false; const fo = Object.assign({}, bm.fo[p.bmk]);
     if (Math.abs(p.t - o.t) > 1e-9) { fo.t = p.t; ch = true; }
-    if (p.just !== o.just) { fo.off = p.just === 'l' ? p.t / 2 : p.just === 'r' ? -p.t / 2 : 0; delete fo.place; p.just = 'c'; ch = true; }
+    if (p.just !== o.just) { const ext = /:x:/.test(p.bmk); delete fo.off; fo.place = p.just === 'l' ? (ext ? 'in' : 'l') : p.just === 'r' ? (ext ? 'out' : 'r') : 'c'; p.just = 'c'; ch = true; }
     else if (p.jo != null && o.jo != null && Math.abs(p.jo - o.jo) > 1e-9) { fo.off = p.jo; delete fo.place; ch = true; }
     if (ch) { bm.fo[p.bmk] = fo; p._bm = { t: p.t, jo: p.jo, just: p.just }; } }
 }
 function bmBuildSync(force) {
+  /* v0.72.1 · mentre s'arrossega un agafador del B-model no es regenera (es fa un cop en deixar-lo anar) */
+  if (!force && typeof GRIP !== 'undefined' && GRIP.drag && GRIP.drag.d && (GRIP.drag.d.end || GRIP.drag.d.key === 'wo')) return;
   const bm = S.model.bm, on = bm.gen.walls || bm.gen.slabs || bm.gen.cols, present = bmGenGroups(); bmHarvestEdits(bm, present);
   const roofs = []; for (const g of S.model.root.groups.values()) if (g.par && g.par.type === 'roof') roofs.push([g.id, g.par.lv, g.par.pts, g.par.ov, g.par.under, (g.par.sl || []).map(s => s && s.on)]);
   const sig = JSON.stringify([bm.gen, bm.ft, bm.fo, bm.str.h, bm.envMan, roofs, bm.cells.map(c => [c.id, c.lv, c.lvTop, c.pts, c.holes]), S.model.levels.map(l => [l.id, l.elev, l.role]), S.model.grids.map(g => [g.a, g.b]), bm.gen.cols ? Object.keys(bm.env).map(k => BM.envOf(bm, +k)) : 0]);
@@ -438,6 +440,14 @@ function bmRegenerate() {
   for (const g of bmGenGroups()) { old.set(g.par.bmk, g); }
   for (const g of root.groups.values()) if (g.par && g.par.type === 'comp' && g.par.host != null) { const H = root.groups.get(g.par.host); if (H && H.par && H.par.bmk) hosted.push([g, H.par.bmk]); }
   const selKeys = [...old.values()].filter(g => S.sel.groups.has(g.id)).map(g => g.par.bmk);
+  /* v0.72.1 · si una cara canvia de geometria (agafadors, eixos), la clau nova hereta obertures, excepcions i selecció de la vella:
+     mateix nivell i mateixos espais, paral·lela, i amb més solapament en projecció */
+  const baseOf = k => k.split(':').slice(0, 3).join(':'), segOld = [...old.values()].filter(g => g.par.type === 'wall');
+  const heir = (sg) => { const b = baseOf(sg.key), d = [sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]], L0 = Math.hypot(d[0], d[1]) || 1, u = [d[0] / L0, d[1] / L0]; let best = null, bo = 0.05;
+    for (const g of segOld) { if (baseOf(g.par.bmk) !== b || old.get(sg.key)) continue; const e = [g.par.b[0] - g.par.a[0], g.par.b[1] - g.par.a[1]], L1 = Math.hypot(e[0], e[1]) || 1; if (Math.abs((e[0] * u[0] + e[1] * u[1]) / L1) < 0.999) continue;
+      const s = x => (x[0] - sg.a[0]) * u[0] + (x[1] - sg.a[1]) * u[1], lo = Math.max(0, Math.min(s(g.par.a), s(g.par.b))), hi = Math.min(L0, Math.max(s(g.par.a), s(g.par.b))); if (hi - lo > bo) { bo = hi - lo; best = g; } }
+    return best; };
+  const used = new Set();
   for (const g of old.values()) root.groups.delete(g.id);
   const made = new Map(), mk = (key, par, label, ifc, lv, name) => { const o = old.get(key); par.bmk = key; par._bm = { t: par.t, jo: par.jo, just: par.just }; /* v0.72 · valors generats, per detectar edicions de l'usuari */ if (o && o.par.openings && par.type === 'wall') par.openings = o.par.openings; const g = addPar(root, par, label, ifc, lv); if (o) { g.tag = o.tag; if (o.psets) g.psets = o.psets; g.cut = o.cut; } g.name = name || label; made.set(key, g); return g; };
   /* v0.71 · cobertes del nivell de cap: els murs generats que queden a sota hi arriben (com els murs manuals «fins a una coberta») */
@@ -446,6 +456,7 @@ function bmRegenerate() {
   const roofOver = (lvId, p) => roofs.find(r => r.g.par.lv === lvId && r.g.par.under !== 'flat' && (r.g.par.sl || []).some(s => s && s.on) && r.mp.some(ring => BM.area(ring) > 0 && BM.pip(p, ring)));
   if (bm.gen.walls) {
     for (const sg of BM.topology(bm, L)) {
+      if (!old.get(sg.key) && !bm.fo[sg.key]) { const h = heir(sg); if (h && !used.has(h.par.bmk)) { used.add(h.par.bmk); old.set(sg.key, h); if (bm.fo[h.par.bmk]) { bm.fo[sg.key] = bm.fo[h.par.bmk]; delete bm.fo[h.par.bmk]; } const i = selKeys.indexOf(h.par.bmk); if (i >= 0) selKeys[i] = sg.key; for (const hh of hosted) if (hh[1] === h.par.bmk) hh[1] = sg.key; } }
       const w = BM.wallOf(bm, sg); if (w.open) continue; const ext = sg.r == null, lv = L.find(l => l.id === sg.lv), nx = BM.nextLv(L, sg.lv);
       const h = nx ? nx.elev - lv.elev : (+bm.str.h || 3);
       /* l'eix del mur és el límit de l'espai; jo el desplaça (positiu cap a l'espai s.l) */
@@ -483,6 +494,7 @@ function bmRegenerate() {
   }
   for (const id of [...S.sel.groups]) if (!root.groups.has(id)) S.sel.groups.delete(id);
   for (const k of selKeys) { const n = made.get(k); if (n) S.sel.groups.add(n.id); } /* la selecció segueix el mur regenerat */
+  if (bm.gen.walls) { const live = new Set(BM.topology(bm, L).map(s => s.key)); for (const k of Object.keys(bm.fo)) if (!live.has(k)) delete bm.fo[k]; } /* excepcions de cares que ja no existeixen */
 }
 function bmSegOverlap(p, q) { /* dos murs col·lineals que se solapen més de 5 cm */
   const d = [p.b[0] - p.a[0], p.b[1] - p.a[1]], L = Math.hypot(d[0], d[1]); if (L < 1e-6) return false; const u = [d[0] / L, d[1] / L];
@@ -505,13 +517,15 @@ function bmFacePlaceDlg() {
   const bm = bmEnsure(), segs = new Map(BM.topology(bm, bmLv()).map(s => [s.key, s])), ext = gs.every(g => (segs.get(g.par.bmk) || {}).r == null), s0 = segs.get(gs[0].par.bmk);
   const nm = id => esc(((bm.cells.find(c => c.id === id) || {}).name) || '');
   const w0 = s0 ? BM.wallOf(bm, s0) : { off: 0, t: gs[0].par.t };
+  const anyExt = gs.some(g => (segs.get(g.par.bmk) || {}).r == null), multiInt = gs.length > 1 && !ext;
+  /* amb diversos murs interiors (o barrejats) l'esquerra/dreta de cadascun és diferent: només centrat o desfasament zero */
   const opts = ext ? [['out', 'Cap a fora (cara interior al límit)'], ['c', 'Centrat al límit'], ['in', 'Cap a dins de l’espai (cara exterior al límit)']] :
-    [['c', 'Centrat entre els espais'], ['l', 'Dins de «' + (s0 ? nm(s0.l) : '') + '»'], ['r', 'Dins de «' + (s0 ? nm(s0.r) : '') + '»']];
+    multiInt || anyExt ? [['c', 'Centrat al límit']] : [['c', 'Centrat entre els espais'], ['l', 'Dins de «' + (s0 ? nm(s0.l) : '') + '»'], ['r', 'Dins de «' + (s0 ? nm(s0.r) : '') + '»']];
   dlg('<h3>Posició ' + (gs.length > 1 ? 'de ' + gs.length + ' murs' : 'del mur') + '</h3><p class="dim">El límit de l’espai no es mou: només canvia on queda el gruix del mur.</p>' + opts.map(([k, l]) => '<label class="bmf" style="grid-template-columns:18px 1fr"><input type="radio" name="bmPl" value="' + k + '"><span style="color:inherit">' + l + '</span></label>').join('') +
-    '<label class="bmf" style="grid-template-columns:18px 1fr 84px 54px"><input type="radio" name="bmPl" value="off"><span style="color:inherit">Desfasament de l’eix</span><input type="number" step="0.01" id="bmPlOff" value="' + (+w0.off.toFixed(3)) + '"><i>m</i></label><p class="dim">Positiu: cap a ' + (ext ? 'dins de l’espai' : '«' + (s0 ? nm(s0.l) : '') + '»') + '. També pots arrossegar l’agafador del mur seleccionat.</p>' +
+    (multiInt || (anyExt && !ext) ? '<p class="dim">Amb diversos murs entre espais, la posició cap a un espai concret es tria mur a mur.</p>' : '<label class="bmf" style="grid-template-columns:18px 1fr 84px 54px"><input type="radio" name="bmPl" value="off"><span style="color:inherit">Desfasament de l’eix</span><input type="number" step="0.01" id="bmPlOff" value="' + (+w0.off.toFixed(3)) + '"><i>m</i></label><p class="dim">Positiu: cap a ' + (ext ? 'dins de l’espai' : '«' + (s0 ? nm(s0.l) : '') + '»') + '. També pots arrossegar l’agafador del mur seleccionat.</p>') +
     '<div class="bmbtns"><button class="btn" id="bmPlDef">Per defecte del tipus</button><button class="btn acc" id="bmPlOk">Aplica</button></div>');
   const cur = (bm.fo[gs[0].par.bmk] || {}).place || ((bm.fo[gs[0].par.bmk] || {}).off != null ? 'off' : null); if (cur) { const r = document.querySelector('input[name=bmPl][value="' + cur + '"]'); if (r) r.checked = true; }
-  $('bmPlOff').oninput = () => { document.querySelector('input[name=bmPl][value=off]').checked = true; };
+  if ($('bmPlOff')) $('bmPlOff').oninput = () => { document.querySelector('input[name=bmPl][value=off]').checked = true; };
   $('bmPlOk').onclick = () => { const v = (document.querySelector('input[name=bmPl]:checked') || {}).value; if (!v) return; pushUndo();
     for (const g of gs) { const fo = Object.assign({}, bm.fo[g.par.bmk]); delete fo.place; delete fo.off; if (v === 'off') { const x = parseFloat($('bmPlOff').value); if (isFinite(x)) fo.off = x; } else fo.place = v; bm.fo[g.par.bmk] = fo; }
     $('dlg').classList.remove('show'); refreshAll(); };
@@ -593,8 +607,12 @@ if (typeof gripTarget === 'function') {
 function bmWallGrip(g) {
   const p = g.par, d = [p.b[0] - p.a[0], p.b[1] - p.a[1]], L = Math.hypot(d[0], d[1]) || 1, n = [-d[1] / L, d[0] / L], m = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2], z = parZ(S.model, p).base, jo = p.jo || 0, t = p.t;
   return [{ key: 'wo', cls: 'e', p: [m[0] + n[0] * jo, m[1] + n[1] * jo, z], mode: 'xy', z, title: 'Arrossega per moure el mur respecte al límit de l’espai (s’enganxa: cara al límit, centrat) · Ctrl: lliure',
-    set: q => { let o = (q[0] - m[0]) * n[0] + (q[1] - m[1]) * n[1]; if (!GRIP.drag || !GRIP.drag.ctrl) for (const s of [t / 2, 0, -t / 2]) if (Math.abs(o - s) < Math.max(0.02, t * 0.15)) o = s; o = Math.round(o * 1000) / 1000;
-      const bm = S.model.bm, fo = Object.assign({}, bm.fo[p.bmk]); delete fo.place; fo.off = o; bm.fo[p.bmk] = fo; p.jo = o; p._bm = { t: p.t, jo: o, just: p.just }; } }];
+    end: () => refreshAll(),
+    set: q => { let o = (q[0] - m[0]) * n[0] + (q[1] - m[1]) * n[1], snap = null; if (!GRIP.drag || !GRIP.drag.ctrl) for (const [s, k] of [[t / 2, 1], [0, 0], [-t / 2, -1]]) if (Math.abs(o - s) < Math.max(0.02, t * 0.15)) { o = s; snap = k; } o = Math.round(o * 1000) / 1000;
+      /* enganxat a una cara o a l'eix: es guarda com a posició (segueix el gruix si canvia); lliure: desfasament */
+      const bm = S.model.bm, fo = Object.assign({}, bm.fo[p.bmk]), ext = /:x:/.test(p.bmk); delete fo.place; delete fo.off;
+      if (snap === null) fo.off = o; else fo.place = snap === 0 ? 'c' : snap > 0 ? (ext ? 'in' : 'l') : (ext ? 'out' : 'r');
+      bm.fo[p.bmk] = fo; p.jo = o; p._bm = { t: p.t, jo: o, just: p.just }; } }];
 }
 
 /* ---------- quadre de superfícies (v0.68) ---------- */
@@ -606,7 +624,7 @@ function bmAreaList(kind) {
   if (kind === 'fn') return { title: 'Superfície útil per funció', head: ['Funció', 'Útil m²'], rows: T.fns.map(f => [f.fn, bmF(f.util)]) };
   return { title: 'Quadre de superfícies', head: ['Nivell', 'Espai', 'Funció', 'Útil m²', 'Objectiu m²', 'Desv.'], rows: T.rows.map(r => [r.lvName, r.name, r.fn, bmF(r.util), r.target ? bmF(r.target) : '', r.dev == null ? '' : (r.dev > 0 ? '+' : '') + bmF(r.dev * 100) + ' %']) };
 }
-const bmCSV = L => '\uFEFF' + [L.head].concat(L.rows).map(r => r.map(v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n');
+const bmCSV = L => '\uFEFF' + [L.head].concat(L.rows).map(r => r.map(v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s) && !/^[+\-]?[\d.,]+( %)?$/.test(s)) s = "'" + s; /* evita fórmules en obrir el CSV */ return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n');
 function bmAreasDlg() {
   const tab = L => '<h4>' + esc(L.title) + '</h4><table class="bmtab"><tr>' + L.head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>' + L.rows.map(r => '<tr>' + r.map((v, i) => '<td' + (i >= L.head.length - 3 && /m²|Desv/.test(L.head[i]) || /m²/.test(L.head[i]) ? ' class="num"' : '') + '>' + esc(String(v)) + '</td>').join('') + '</tr>').join('') + '</table>';
   const A = bmAreaList('cell'), B = bmAreaList('lv'), C = bmAreaList('fn');
@@ -624,7 +642,7 @@ if (typeof NT !== 'undefined' && typeof gListData === 'function') {
   NF.lsurf = [['kind', 'Contingut', 'sel', () => [['cell', 'Per espai'], ['lv', 'Per nivell'], ['fn', 'Per funció']], 1], ['name', 'Títol', 'text', null, 0]];
   const _gl = gListData; gListData = function (l) { if (l.t === 'lsurf') { const L = bmAreaList(l.p.kind || 'cell'); if (l.p.name && l.p.name !== 'Quadre de superfícies') L.title = l.p.name; return L; } return _gl.apply(this, arguments); };
   if (typeof GX !== 'undefined') GX.lsurf = (n, b, d) => { gWide(d, 470); const L = gListData(n), w = el('div', 'gc-tw'); w.onwheel = e => e.stopPropagation(); const sm = el('div', 'gc-sum'); sm.innerHTML = 'Del B-model · ' + L.rows.length + ' files'; b.appendChild(sm); w.appendChild(gListTable(L, 10)); b.appendChild(w); gListBtn(n, b, L); };
-  if (typeof GI !== 'undefined') GI.lsurf = (n, ins) => { const s = el('section'), L = gListData(n); s.appendChild(el('h5', '', L.title)); s.appendChild(gListTable(L)); s.appendChild(el('div', 'gc-sum', 'Connecta’l a «Llistats» d’un plànol per dibuixar-lo.')); ins.appendChild(s); };
+  if (typeof GI !== 'undefined') GI.lsurf = (n, ins) => { const s = el('section'), L = gListData(n); s.appendChild(el('h5', '', esc(L.title))); s.appendChild(gListTable(L)); s.appendChild(el('div', 'gc-sum', 'Connecta’l a «Llistats» d’un plànol per dibuixar-lo.')); ins.appendChild(s); };
   if (typeof GSPT !== 'undefined' && !GSPT.planols.includes('lsurf')) GSPT.planols.push('lsurf');
 }
 
@@ -675,7 +693,7 @@ function bmBoundaries(x) {
       const t = BM.cellTop(c, L), bot = c.lv === g.par.lv, top = t && t.id === g.par.lv; if (!bot && !top) continue; const sp = idOf.get('bmsp' + c.id); if (!sp) continue;
       const [z0, z1] = bmCellZ(c), z = bot ? 0 : z1 - z0, k = 0;
       BM.pieces(BM.inter(BM.cellMP(c), slab)).forEach((pc, i) => { if (BM.area(pc.outer) < 0.01) return; const ring = bot ? pc.outer.slice().reverse() : pc.outer;
-        rel(sp, el, cbp(plane([0, 0, z], bot ? [0, 0, -1] : [0, 0, 1], [1, 0, 0]), ring.map(p => [p[0], bot ? -p[1] : p[1]])), false, 'h' + g.id + ':' + c.id + ':' + i); });
+        rel(sp, el, cbp(plane([0, 0, z], bot ? [0, 0, -1] : [0, 0, 1], [1, 0, 0]), ring.map(p => [p[0], bot ? -p[1] : p[1]])), false, 'h' + g.par.bmk + ':' + c.id + ':' + i); });
     }
   }
   return n;

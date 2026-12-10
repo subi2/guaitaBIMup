@@ -5,7 +5,7 @@
    inferència i selecció de punts.
    ============================================================ */
 'use strict';
-const VERSION = '0.72.0';
+const VERSION = '0.72.1';
 const APPNAME = 'guaitaBIMup Espai'; /* v0.67 · nom visible (internament continua sent guaitaBIMup) */
 const V = K.V;
 const $ = id => document.getElementById(id);
@@ -58,7 +58,7 @@ function ctxInfo() {
 }
 const toLocal = p => V.sub(p, ctxInfo().off);
 const workZ = () => { const l = S.model.levels.find(x => x.id === S.level); return l ? l.elev : 0; };
-function clearSel() { S.sel.faces.clear(); S.sel.edges.clear(); S.sel.groups.clear(); const A = S.selAnn; if (A.dims.size || A.texts.size) { A.dims.clear(); A.texts.clear(); if (typeof rebuildAnnot === 'function') rebuildAnnot(); } }
+function clearSel() { S.sel.faces.clear(); S.sel.edges.clear(); S.sel.groups.clear(); if (S.bmSel) S.bmSel.clear(); const A = S.selAnn; if (A.dims.size || A.texts.size) { A.dims.clear(); A.texts.clear(); if (typeof rebuildAnnot === 'function') rebuildAnnot(); } }
 const selCount = () => S.sel.faces.size + S.sel.edges.size + S.sel.groups.size;
 
 /* ---------- desfer / refer ---------- */

@@ -39,7 +39,7 @@ function selectEntity(en, mode) {
 
 /* ---------- ordres ---------- */
 function doDelete() {
-  if (!selCount() && S.bmSel && S.bmSel.size && typeof bmCellsDelete === 'function') { bmCellsDelete(); return; } /* v0.67 · Supr esborra els espais seleccionats */
+  if (!selCount() && !S.selAnn.dims.size && !S.selAnn.texts.size && S.bmSel && S.bmSel.size && S.show.bm !== false && S.show.bmCells !== false && typeof bmCellsDelete === 'function') { bmCellsDelete(); return; } /* v0.67 · Supr esborra els espais seleccionats (només si són visibles i no hi ha res més seleccionat) */
   if (!selCount() && !S.selAnn.dims.size && !S.selAnn.texts.size) return; pushUndo('esborrar'); const { c } = ctxInfo(); delSelAnn();
   for (const id of S.sel.groups) c.groups.delete(id);
   for (const id of S.sel.faces) K.removeFace(c, id);
