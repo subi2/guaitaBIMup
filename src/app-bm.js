@@ -433,9 +433,10 @@ function bmRegenerate() {
   const made = new Map(), mk = (key, par, label, ifc, lv, name) => { const o = old.get(key); par.bmk = key; if (o && o.par.openings && par.type === 'wall') par.openings = o.par.openings; const g = addPar(root, par, label, ifc, lv); if (o) { g.tag = o.tag; if (o.psets) g.psets = o.psets; g.cut = o.cut; } g.name = name || label; made.set(key, g); return g; };
   if (bm.gen.walls) {
     for (const sg of BM.topology(bm, L)) {
-      const fo = bm.fo[sg.key] || {}; if (fo.off) continue; const ext = sg.r == null, lv = L.find(l => l.id === sg.lv), nx = BM.nextLv(L, sg.lv);
-      const t = fo.t || (ext ? bm.ft.ext.t : bm.ft.int.t), h = nx ? nx.elev - lv.elev : (+bm.str.h || 3);
-      mk(sg.key, { type: 'wall', a: sg.a.slice(), b: sg.b.slice(), t, just: ext ? 'r' : 'c', hm: nx ? 'lvl' : 'fix', h, hl: nx ? nx.id : null, bo: 0, to: 0, lv: sg.lv, openings: [] }, ext ? 'Façana' : 'Envà', 'IfcWall', sg.lv);
+      const w = BM.wallOf(bm, sg); if (w.open) continue; const ext = sg.r == null, lv = L.find(l => l.id === sg.lv), nx = BM.nextLv(L, sg.lv);
+      const h = nx ? nx.elev - lv.elev : (+bm.str.h || 3);
+      /* l'eix del mur és el límit de l'espai; jo el desplaça (positiu cap a l'espai s.l) */
+      mk(sg.key, { type: 'wall', a: sg.a.slice(), b: sg.b.slice(), t: w.t, just: 'c', jo: w.off, hm: nx ? 'lvl' : 'fix', h, hl: nx ? nx.id : null, bo: 0, to: 0, lv: sg.lv, openings: [] }, ext ? 'Façana' : 'Envà', 'IfcWall', sg.lv);
     }
   }
   if (bm.gen.slabs) {
@@ -477,7 +478,7 @@ function bmLineX(g, h) { const r = [g.b[0] - g.a[0], g.b[1] - g.a[1]], s = [h.b[
 function bmOnSeg(p, a, b) { const d = [b[0] - a[0], b[1] - a[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1, t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / L2; return t >= -1e-6 && t <= 1 + 1e-6; }
 function bmGenToggle(k) { const bm = bmEnsure(); pushUndo(); bm.gen[k] = !bm.gen[k]; refreshAll(); }
 function bmSelGen() { const { c } = ctxInfo(); return [...S.sel.groups].map(id => c.groups.get(id)).filter(g => g && g.par && g.par.bmk); }
-function bmFaceOff() { const gs = bmSelGen().filter(g => g.par.type === 'wall'); if (!gs.length) { toast('Selecciona murs generats pel B-model'); return; } const bm = bmEnsure(); pushUndo(); for (const g of gs) bm.fo[g.par.bmk] = Object.assign({}, bm.fo[g.par.bmk], { off: true }); clearSel(); refreshAll(); toast(gs.length + ' cares sense mur (obertes)'); }
+function bmFaceOff() { const gs = bmSelGen().filter(g => g.par.type === 'wall'); if (!gs.length) { toast('Selecciona murs generats pel B-model'); return; } const bm = bmEnsure(); pushUndo(); for (const g of gs) bm.fo[g.par.bmk] = Object.assign({}, bm.fo[g.par.bmk], { open: true }); clearSel(); refreshAll(); toast(gs.length + ' cares sense mur (obertes)'); }
 function bmFaceThick() {
   const gs = bmSelGen().filter(g => g.par.type === 'wall'); if (!gs.length) { toast('Selecciona murs generats pel B-model'); return; }
   dlg('<h3>Gruix de les cares seleccionades</h3><label class="bmf"><span>Gruix</span><input type="number" step="0.01" id="bmFt" value="' + gs[0].par.t + '"><i>m</i></label><p class="dim">Buit o 0 = gruix per defecte del tipus.</p><div class="bmbtns"><button class="btn acc" id="bmFtOk">Aplica</button></div>');
@@ -511,6 +512,37 @@ function bmSpaceEls() {
   return out;
 }
 
+/* ---------- quadre de superfícies (v0.68) ---------- */
+const bmF = v => (Math.round(v * 100) / 100).toLocaleString('ca-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/* files en format de llistat (també per al Taller i el CSV) */
+function bmAreaList(kind) {
+  const T = BM.areaTable(bmEnsure(), bmLv());
+  if (kind === 'lv') return { title: 'Quadre de superfícies per nivell', head: ['Nivell', 'Espais', 'Útil m²', 'Construïda m²'], rows: T.levels.map(l => [l.name, l.n, bmF(l.util), bmF(l.constr)]).concat([['Total', T.levels.reduce((s, l) => s + l.n, 0), bmF(T.tot.util), bmF(T.tot.constr)]]) };
+  if (kind === 'fn') return { title: 'Superfície útil per funció', head: ['Funció', 'Útil m²'], rows: T.fns.map(f => [f.fn, bmF(f.util)]) };
+  return { title: 'Quadre de superfícies', head: ['Nivell', 'Espai', 'Funció', 'Útil m²', 'Objectiu m²', 'Desv.'], rows: T.rows.map(r => [r.lvName, r.name, r.fn, bmF(r.util), r.target ? bmF(r.target) : '', r.dev == null ? '' : (r.dev > 0 ? '+' : '') + bmF(r.dev * 100) + ' %']) };
+}
+const bmCSV = L => '\uFEFF' + [L.head].concat(L.rows).map(r => r.map(v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n');
+function bmAreasDlg() {
+  const tab = L => '<h4>' + esc(L.title) + '</h4><table class="bmtab"><tr>' + L.head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>' + L.rows.map(r => '<tr>' + r.map((v, i) => '<td' + (i >= L.head.length - 3 && /m²|Desv/.test(L.head[i]) || /m²/.test(L.head[i]) ? ' class="num"' : '') + '>' + esc(String(v)) + '</td>').join('') + '</tr>').join('') + '</table>';
+  const A = bmAreaList('cell'), B = bmAreaList('lv'), C = bmAreaList('fn');
+  dlg('<h3>Quadre de superfícies</h3><div class="bmgrid"><div>' + tab(A) + '</div><div>' + tab(B) + tab(C) + '<p class="dim" style="margin-top:8px">Útil: superfície de l’espai menys la part dels murs que hi entra (segons el gruix i la posició de cada cara). Construïda: espais que neixen al nivell més la part exterior de les façanes. Les dobles alçades compten al nivell on neixen.</p></div></div>' +
+    '<div class="bmbtns"><button class="btn" id="baCsv">Exporta CSV (espais)</button><button class="btn" id="baCsv2">Exporta CSV (nivells)</button><button class="btn" id="baCopy">Copia (tabulat)</button></div>');
+  const name = s => baseName() + '-' + s + '.csv';
+  $('baCsv').onclick = () => download(name('superficies-espais'), bmCSV(A), 'text/csv');
+  $('baCsv2').onclick = () => download(name('superficies-nivells'), bmCSV(B), 'text/csv');
+  $('baCopy').onclick = () => { const t = [A.head].concat(A.rows).map(r => r.join('\t')).join('\n'); try { navigator.clipboard.writeText(t).then(() => toast('Quadre copiat')); } catch (e) { toast('No s’ha pogut copiar'); } };
+}
+/* node «Quadre de superfícies» per als llistats dels plànols (Taller) */
+if (typeof NT !== 'undefined' && typeof gListData === 'function') {
+  NT.lsurf = { cat: 'lst', name: 'Quadre de superfícies', ico: '▦', ins: [], out: 'list' };
+  NDEF.lsurf = () => ({ name: 'Quadre de superfícies', kind: 'cell' });
+  NF.lsurf = [['kind', 'Contingut', 'sel', () => [['cell', 'Per espai'], ['lv', 'Per nivell'], ['fn', 'Per funció']], 1], ['name', 'Títol', 'text', null, 0]];
+  const _gl = gListData; gListData = function (l) { if (l.t === 'lsurf') { const L = bmAreaList(l.p.kind || 'cell'); if (l.p.name && l.p.name !== 'Quadre de superfícies') L.title = l.p.name; return L; } return _gl.apply(this, arguments); };
+  if (typeof GX !== 'undefined') GX.lsurf = (n, b, d) => { gWide(d, 470); const L = gListData(n), w = el('div', 'gc-tw'); w.onwheel = e => e.stopPropagation(); const sm = el('div', 'gc-sum'); sm.innerHTML = 'Del B-model · ' + L.rows.length + ' files'; b.appendChild(sm); w.appendChild(gListTable(L, 10)); b.appendChild(w); gListBtn(n, b, L); };
+  if (typeof GI !== 'undefined') GI.lsurf = (n, ins) => { const s = el('section'), L = gListData(n); s.appendChild(el('h5', '', L.title)); s.appendChild(gListTable(L)); s.appendChild(el('div', 'gc-sum', 'Connecta’l a «Llistats» d’un plànol per dibuixar-lo.')); ins.appendChild(s); };
+  if (typeof GSPT !== 'undefined' && !GSPT.planols.includes('lsurf')) GSPT.planols.push('lsurf');
+}
+
 /* ---------- avaluació i coherència (v0.66) ---------- */
 /* una sola avaluació per refresc (render, panell i clics la comparteixen) */
 function bmEvaluate() { if (!BM_EVAL) BM_EVAL = BM.evaluate(bmEnsure(), bmLv(), S.model.grids); return BM_EVAL; }
@@ -540,13 +572,14 @@ function bmPanel(b) {
     sec('Envolvent', bmEnvTable(bm) + '<div class="bmbtns"><button class="btn sm" data-a="eadd" title="Afegeix la cara horitzontal seleccionada a l’envolvent del nivell de treball">+ cara</button><button class="btn sm" data-a="esub" title="Resta la cara seleccionada de l’envolvent del nivell de treball">− cara</button><button class="btn sm" data-a="ereset" title="Torna a l’envolvent automàtica (urbanisme) del nivell de treball">Automàtica</button><button class="btn sm" data-a="eup" title="Copia l’envolvent del nivell de treball als nivells superiors">Copia amunt</button></div>');
   b.innerHTML += sec('Espais', bmCellsTable(bm) + '<div class="bmbtns"><button class="btn sm" data-a="cnew" title="Converteix les cares horitzontals seleccionades en espais del nivell de treball (encaix: l’espai nou retalla els existents)">Cara → espai</button><button class="btn sm" data-a="csplit" title="Divideix els espais amb les línies seleccionades">Divideix</button><button class="btn sm" data-a="cmerge">Uneix</button><button class="btn sm" data-a="cdbl" title="Doble alçada: l’espai travessa el nivell superior">Doble alçada</button><button class="btn sm" data-a="cdel">Esborra</button></div>');
   { const cmp = BM.progCompare(bm), tot = bm.prog.rows.reduce((s, r) => s + (r.area || 0), 0), real = cmp.reduce((s, x) => s + x.real, 0), miss = cmp.filter(x => !x.cells.length).length;
+    b.innerHTML += sec('Superfícies', (() => { const T = BM.areaTable(bm, bmLv()); return T.levels.length ? kv([['Útil', bmArea(T.tot.util)], ['Construïda', bmArea(T.tot.constr)]]) : '<p class="dim">Sense espais.</p>'; })() + '<div class="bmbtns"><button class="btn sm" data-a="areas">Quadre de superfícies…</button></div>');
     b.innerHTML += sec('Programa', (bm.prog.rows.length ? kv([['Espais', bm.prog.rows.length + (miss ? ' · ' + miss + ' sense assignar' : '')], ['Objectiu', bmArea(tot)], ['Real', bmArea(real)]]) : '<p class="dim">Importa un CSV amb el programa de necessitats.</p>') + '<div class="bmbtns"><button class="btn sm" data-a="pcsv">Importa CSV…</button><button class="btn sm" data-a="pdlg">Programa i graf…</button><button class="btn sm" data-a="psk">Genera esbós</button></div>'); }
   { const n = bmGenGroups(), cnt = t => n.filter(g => g.par.type === t).length, ck = (k, l) => '<label class="ag" style="margin-right:10px"><input type="checkbox" data-g="' + k + '"' + (bm.gen[k] ? ' checked' : '') + '> ' + l + '</label>';
     b.innerHTML += sec('Construcció', '<div>' + ck('walls', 'Murs') + ck('slabs', 'Forjats') + ck('cols', 'Pilars als eixos') + '</div>' + kv([['Generats', cnt('wall') + ' murs · ' + cnt('slab') + ' forjats · ' + cnt('column') + ' pilars']]) + '<div class="bmbtns"><button class="btn sm" data-a="ftypes">Tipus…</button><button class="btn sm" data-a="foff" title="Deixa sense mur les cares dels murs generats seleccionats">Cara oberta</button><button class="btn sm" data-a="fthk">Gruix de cara…</button></div>'); }
   b.innerHTML += sec('Avaluació', bmEvalHTML(bm) + '<div class="bmbtns"><button class="btn sm" data-a="snap" title="Ajusta als eixos propers els vèrtexs dels espais seleccionats (o de tots)">Ajusta als eixos</button></div>');
   { const evs = bmEvaluate().slice().sort((a, b) => ({ err: 0, warn: 1, info: 2, ok: 3 })[a.lvl] - ({ err: 0, warn: 1, info: 2, ok: 3 })[b.lvl]); b.querySelectorAll('.bmev[data-ev]').forEach(r => { const x = evs[+r.dataset.ev]; if (x && x.ids.length) r.onclick = () => bmEvalPick(x.ids); }); }
   b.querySelectorAll('input[data-g]').forEach(i => i.onchange = () => bmGenToggle(i.dataset.g));
-  b.querySelectorAll('button[data-a]').forEach(x => x.onclick = () => ({ snap: () => bmSnapGrids(false), ftypes: bmTypesDlg, foff: bmFaceOff, fthk: bmFaceThick, str: bmStructDlg, gen: bmGenerateStructure, eadd: () => bmEnvOp('add'), esub: () => bmEnvOp('sub'), ereset: () => bmEnvOp('reset'), eup: bmEnvCopyUp, cnew: () => bmCellFromSel(), csplit: bmCellsSplitSel, cmerge: bmCellsMerge, cdbl: bmCellDouble, cdel: bmCellsDelete, pcsv: bmImportCSV, pdlg: bmProgDlg, psk: () => bmSketch() })[x.dataset.a]());
+  b.querySelectorAll('button[data-a]').forEach(x => x.onclick = () => ({ areas: bmAreasDlg, snap: () => bmSnapGrids(false), ftypes: bmTypesDlg, foff: bmFaceOff, fthk: bmFaceThick, str: bmStructDlg, gen: bmGenerateStructure, eadd: () => bmEnvOp('add'), esub: () => bmEnvOp('sub'), ereset: () => bmEnvOp('reset'), eup: bmEnvCopyUp, cnew: () => bmCellFromSel(), csplit: bmCellsSplitSel, cmerge: bmCellsMerge, cdbl: bmCellDouble, cdel: bmCellsDelete, pcsv: bmImportCSV, pdlg: bmProgDlg, psk: () => bmSketch() })[x.dataset.a]());
   b.querySelectorAll('.bmrow[data-c]').forEach(r => { const id = +r.dataset.c; r.onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { S.bmSel.has(id) ? S.bmSel.delete(id) : S.bmSel.add(id); } else S.bmSel = new Set([id]); bmRender(); renderTray(); }; r.ondblclick = () => bmCellEdit(id); });
   b.querySelectorAll('.bmrow[data-lv]').forEach(r => r.onclick = () => { setLevel(+r.dataset.lv); });
 }
@@ -561,6 +594,7 @@ function bmMenu() {
     { l: 'Envolvent', sub: [{ l: 'Afegeix la cara seleccionada (nivell de treball)', f: () => bmEnvOp('add') }, { l: 'Resta la cara seleccionada (nivell de treball)', f: () => bmEnvOp('sub') }, { l: 'Substitueix per la cara seleccionada', f: () => bmEnvOp('set') }, { l: 'Buida el nivell de treball', f: () => bmEnvOp('clear') }, { l: 'Torna a l’envolvent automàtica', f: () => bmEnvOp('reset') }, { sep: 1 }, { l: 'Copia als nivells superiors', f: bmEnvCopyUp }, { l: 'Importa volumetria (JSON / GeoJSON)…', f: bmImportEnv }, { sep: 1 }, { l: 'Mostra l’envolvent', f: () => { S.show.bmEnv = S.show.bmEnv === false; refreshAll(); }, ck: () => S.show.bmEnv !== false }] }, { sep: 1 },
     { l: 'Espais', sub: [{ l: 'Converteix la cara seleccionada en espai', f: () => bmCellFromSel() }, { l: 'Divideix espais amb les línies seleccionades', f: bmCellsSplitSel }, { l: 'Uneix els espais seleccionats', f: bmCellsMerge }, { l: 'Doble alçada (activa/desactiva)', f: bmCellDouble }, { l: 'Edita l’espai seleccionat…', f: () => { const c = bmSelCells()[0]; if (c) bmCellEdit(c.id); else toast('Selecciona un espai al panell Projecte'); } }, { l: 'Esborra els espais seleccionats', f: bmCellsDelete }, { sep: 1 }, { l: 'Mostra els espais', f: () => { S.show.bmCells = S.show.bmCells === false; refreshAll(); }, ck: () => S.show.bmCells !== false }, { l: 'Mostra les etiquetes d’espai', f: () => { S.show.bmLabels = S.show.bmLabels === false; refreshAll(); }, ck: () => S.show.bmLabels !== false }] }, { sep: 1 },
     { l: 'Programa', sub: [{ l: 'Importa programa de necessitats (CSV)…', f: bmImportCSV }, { l: 'Programa i graf de relacions…', f: bmProgDlg }, { l: 'Genera esbós d’espais (tots els nivells)', f: () => bmSketch() }, { l: 'Genera esbós al nivell de treball', f: () => bmSketch(S.level) }, { l: 'Vincula espais pel nom', f: bmProgAssignByName }] }, { sep: 1 },
+    { l: 'Quadre de superfícies…', f: bmAreasDlg }, { sep: 1 },
     { l: 'Construcció', sub: [{ l: 'Genera murs', f: () => bmGenToggle('walls'), ck: () => S.model.bm && S.model.bm.gen.walls }, { l: 'Genera forjats', f: () => bmGenToggle('slabs'), ck: () => S.model.bm && S.model.bm.gen.slabs }, { l: 'Genera pilars als eixos', f: () => bmGenToggle('cols'), ck: () => S.model.bm && S.model.bm.gen.cols }, { sep: 1 }, { l: 'Tipus constructius per defecte…', f: bmTypesDlg }, { l: 'Deixa oberta la cara (murs seleccionats)', f: bmFaceOff }, { l: 'Gruix de la cara (murs seleccionats)…', f: bmFaceThick }, { l: 'Esborra les excepcions de cara', f: bmFaceReset }] }, { sep: 1 },
     { l: 'Avaluació', sub: [{ l: 'Ajusta els espais seleccionats als eixos', f: () => bmSnapGrids(false) }, { l: 'Ajusta tots els espais als eixos', f: () => bmSnapGrids(true) }, { l: 'Mostra l’avaluació', f: () => { LAY.act[tabColOf('prj')] = 'prj'; laySave(); renderTray(); } }] }, { sep: 1 },
     { l: 'Mostra el B-model', f: () => { S.show.bm = S.show.bm === false; refreshAll(); }, ck: () => S.show.bm !== false }];

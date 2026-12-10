@@ -12,7 +12,7 @@ function addPar(c, par, label, ifc, lv) {
   c.groups.set(g.id, g); return g;
 }
 /* v15 · contorn del mur amb unions netes: biaix en angle, estrella amb 3 o més murs i topall en T */
-function wframe(W) { const p = W.par, v = [p.b[0] - p.a[0], p.b[1] - p.a[1]], L = Math.hypot(v[0], v[1]); if (!(L >= 1e-3)) return null; const d = [v[0] / L, v[1] / L], n = [-d[1], d[0]], lo = p.just === 'l' ? 0 : p.just === 'r' ? -p.t : -p.t / 2; return { p, d, n, lo, hi: lo + p.t, L }; }
+function wframe(W) { const p = W.par, v = [p.b[0] - p.a[0], p.b[1] - p.a[1]], L = Math.hypot(v[0], v[1]); if (!(L >= 1e-3)) return null; const d = [v[0] / L, v[1] / L], n = [-d[1], d[0]], lo = p.jo != null && isFinite(p.jo) ? p.jo - p.t / 2 : p.just === 'l' ? 0 : p.just === 'r' ? -p.t : -p.t / 2; /* v0.68 · jo: desplaçament de l'eix del mur cap a l'esquerra de a→b */ return { p, d, n, lo, hi: lo + p.t, L }; }
 function lineX(p, d, q, e) { const c = d[0] * e[1] - d[1] * e[0]; if (Math.abs(c) < 0.02) return null; const t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / c; return [p[0] + d[0] * t, p[1] + d[1] * t]; }
 function wallEnd(F, k) { const s = k ? -1 : 1; return { P: k ? F.p.b : F.p.a, d: [F.d[0] * s, F.d[1] * s], n: [F.n[0] * s, F.n[1] * s], oL: k ? -F.lo : F.hi, oR: k ? -F.hi : F.lo }; }
 function wallFootprint(W, walls) {

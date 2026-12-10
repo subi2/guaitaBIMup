@@ -99,6 +99,7 @@ const BM = (() => {
     b.site.front = N(b.site.front) | 0; b.nid = N(b.nid) || 1;
     for (const c of b.cells || []) { c.id = N(c.id); c.lv = N(c.lv); if (c.lvTop != null) c.lvTop = N(c.lvTop); if (c.prog != null) c.prog = N(c.prog); }
     for (const r of (b.prog && b.prog.rows) || []) { r.id = N(r.id); if (r.area != null) r.area = N(r.area); }
+    for (const k of Object.keys(b.fo || {})) { const o = b.fo[k] || {}; if (o.off === true) { o.open = true; delete o.off; } if (o.t != null) o.t = N(o.t); if (o.off != null) o.off = N(o.off); b.fo[k] = o; } /* v0.68: «cara oberta» passa d'off a open */
     return b;
   }
 
@@ -295,6 +296,39 @@ const BM = (() => {
     }
     return segs;
   }
+  /* mur d'una cara: gruix i desplaçament de l'eix respecte al límit (positiu = cap a l'espai de l'esquerra, s.l)
+     per defecte: envà centrat (0) i façana cap a fora (−t/2). bm.fo[key] = { t, off, place } ho canvia. */
+  function wallOf(bm, s) {
+    const fo = bm.fo[s.key] || {}, ext = s.r == null, t = +fo.t > 0 ? +fo.t : (ext ? bm.ft.ext.t : bm.ft.int.t);
+    let off = ext ? -t / 2 : 0;
+    if (fo.place === 'in') off = t / 2; else if (fo.place === 'out') off = -t / 2; else if (fo.place === 'c') off = 0;
+    else if (fo.place === 'r') off = -t / 2; else if (fo.place === 'l') off = t / 2;
+    if (fo.off != null && isFinite(+fo.off) && fo.place == null) off = +fo.off;
+    return { t, off, open: !!fo.open };
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /* quadre de superfícies: útil per espai (àrea − part dels murs que hi entra), construïda per nivell */
+  function areaTable(bm, levels) {
+    const segs = topology(bm, levels), rows = [], lvs = [], fns = new Map(), L = floorLevels(levels);
+    const intr = new Map();
+    for (const s of segs) { const w = wallOf(bm, s); if (w.open) continue; const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), k = s.lv + ':';
+      intr.set(k + s.l, (intr.get(k + s.l) || 0) + len * clamp(w.off + w.t / 2, 0, w.t)); if (s.r != null) intr.set(k + s.r, (intr.get(k + s.r) || 0) + len * clamp(w.t / 2 - w.off, 0, w.t)); }
+    for (const l of L) {
+      const cs = bm.cells.filter(c => c.lv === l.id); if (!cs.length) continue; let util = 0;
+      for (const c of cs) { const A = cellArea(c), u = Math.max(0, A - (intr.get(l.id + ':' + c.id) || 0)), r = bm.prog.rows.find(x => x.id === c.prog);
+        rows.push({ lv: l.id, lvName: l.name, cell: c.id, name: c.name, fn: c.fn || '', area: A, util: u, target: r && r.area || null, dev: r && r.area ? (u - r.area) / r.area : null }); util += u;
+        const f = c.fn || '—'; fns.set(f, (fns.get(f) || 0) + u); }
+      /* construïda: espais que neixen al nivell + la part exterior dels murs de façana */
+      const bands = [];
+      for (const s of segs) { if (s.lv !== l.id || s.r != null || !cs.some(c => c.id === s.l)) continue; const w = wallOf(bm, s); if (w.open) continue; const out = clamp(w.t / 2 - w.off, 0, w.t); if (out < 1e-6) continue;
+        const d = [s.b[0] - s.a[0], s.b[1] - s.a[1]], len = Math.hypot(d[0], d[1]) || 1, u = [d[0] / len, d[1] / len], n = [u[1], -u[0]], a = [s.a[0] - u[0] * out, s.a[1] - u[1] * out], b = [s.b[0] + u[0] * out, s.b[1] + u[1] * out];
+        bands.push([[a[0], a[1]], [b[0], b[1]], [b[0] + n[0] * out, b[1] + n[1] * out], [a[0] + n[0] * out, a[1] + n[1] * out]]); }
+      const constr = mpArea(unionAll(cs.map(cellMP).concat(bands.map(r => [ccw(r)]))));
+      lvs.push({ lv: l.id, name: l.name, util, constr, n: cs.length });
+    }
+    const tot = { util: lvs.reduce((s, x) => s + x.util, 0), constr: lvs.reduce((s, x) => s + x.constr, 0) };
+    return { rows, levels: lvs, fns: [...fns].map(([fn, util]) => ({ fn, util })).sort((a, b) => b.util - a.util), tot };
+  }
   /* zona de forjat a un nivell: cel·les que hi neixen + cel·les que hi acaben */
   function slabRegion(bm, lvId, levels) {
     const parts = [];
@@ -480,7 +514,7 @@ const BM = (() => {
   return { SC, area, mpArea, ccw, cw, cleanRing, union, unionAll, diff, inter, offset, pieces, pip, centroid, bbox, rot,
     newBM, fixBM, principalAngle, buildable, levelsFrom, gridsFrom, parseGML, parseUrbJSON,
     sortLv, nextLv, cellTop, cellSpan, cellsAt, floorLevels, envDefault, envOf, envOp,
-    cellMP, cellArea, newCell, cellAdd, roofPieces, planeFromFace, planeZ, pieceVolume, splitMP, cellsSplit, cellsMerge, cellDouble, topology, slabRegion,
+    cellMP, cellArea, newCell, cellAdd, roofPieces, planeFromFace, planeZ, pieceVolume, splitMP, cellsSplit, cellsMerge, cellDouble, topology, slabRegion, wallOf, areaTable,
     parseCSV, graph, bubbles, graphOrder, sketch, progCompare, evaluate, snapToGrids, distLine };
 })();
 if (typeof module !== 'undefined') module.exports = BM;

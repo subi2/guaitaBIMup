@@ -115,4 +115,12 @@ const bm9 = BM.newBM(); bm9.cells.push(BM.newCell(bm9, { name: 'a', lv: 100, pts
 const k1 = BM.topology(bm9, LV).map(x => x.key).sort().join('|'); bm9.cells[0].pts = bm9.cells[0].pts.slice(2).concat(bm9.cells[0].pts.slice(0, 2));
 chk(BM.topology(bm9, LV).map(x => x.key).sort().join('|') === k1, 'claus de cara estables si canvia el vèrtex inicial');
 chk(BM.fixBM({ urb: { plantes: '<img src=x>' }, cells: [{ id: '3', lv: '5', pts: [] }] }).urb.plantes === 0, 'fixBM converteix en números els camps llegits del fitxer');
+// v0.68 · quadre de superfícies (2 espais 5×5, envà 10 cm centrat, façana 30 cm cap a fora)
+const bmA = BM.newBM(); bmA.cells.push(BM.newCell(bmA, { name: 'a', fn: 'Estar', lv: 100, pts: sq(0, 0, 5, 5) }), BM.newCell(bmA, { name: 'b', fn: 'Estar', lv: 100, pts: sq(5, 0, 5, 5) }));
+const AT = BM.areaTable(bmA, LV);
+chk(near(AT.rows[0].util, 25 - 5 * 0.05) && near(AT.rows[1].util, 25 - 0.25), 'útil = 25 − ½ envà (0,25 m²)');
+chk(near(AT.levels[0].constr, 10.6 * 5.6, 1e-3), 'construïda = 10,6 × 5,6 (façana cap a fora, cantonades incloses) (' + AT.levels[0].constr.toFixed(4) + ')');
+chk(AT.fns.length === 1 && near(AT.fns[0].util, 49.5), 'resum per funció');
+const kx = BM.topology(bmA, LV).find(s => s.r != null).key; bmA.fo[kx] = { place: 'l' };
+const AT2 = BM.areaTable(bmA, LV); chk(near(AT2.rows[0].util, 24.5) && near(AT2.rows[1].util, 25), 'envà desplaçat cap a «a»: a perd 0,5, b no perd res');
 console.log('\n' + ok + ' OK · ' + fail + ' FAIL'); process.exit(fail ? 1 : 0);
