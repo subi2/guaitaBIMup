@@ -125,9 +125,15 @@ function ifcMap(cls, v) {
 }
 const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
 function ifcGuid(seed) {
-  let h = 2166136261; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
-  let a = h >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  let bits = ''; for (let i = 0; i < 16; i++) bits += Math.floor(rnd() * 256).toString(2).padStart(8, '0');
+  /* v0.72.2 · 128 bits: quatre hash FNV-1a independents (bases diferents), cadascun llavor d'un PRNG que dona 4 bytes.
+     Abans era un sol hash de 32 bits (només 2^32 GUID possibles). El resultat continua sent determinista per a cada llavor. */
+  const BASES = [2166136261, 0x9E3779B9, 0x85EBCA6B, 0xC2B2AE35];
+  let bits = '';
+  for (let k = 0; k < 4; k++) {
+    let h = BASES[k] >>> 0; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= k * 0x27D4EB2F; h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B);
+    let a = h >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let i = 0; i < 4; i++) bits += Math.floor(rnd() * 256).toString(2).padStart(8, '0');
+  }
   let s = B64[parseInt(bits.slice(0, 2), 2)]; for (let i = 2; i < 128; i += 6) s += B64[parseInt(bits.slice(i, i + 6), 2)]; return s;
 }
 const stepStr = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "''").replace(/[^\x20-\x7e]/g, c => { const h = c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'); return '\\X2\\' + h + '\\X0\\'; }) + "'";
