@@ -18,6 +18,27 @@ footer { margin-top: 2rem; font-size: .85rem; color: #666; }
 <h1>guaitaBIMup</h1>
 <p>Ajuda d'ús. Aquesta pàgina descriu les funcions principals; el programa és a <code>guaitaBIMup.html</code>.</p>
 
+<h2>Projecte (B-model): la base del model</h2>
+<p>Des de la v0.61, guaitaBIMup parteix d'un <strong>model d'espais</strong>: l'edifici és una subdivisió de l'espai del projecte en espais funcionals (habitacions) i constructius. Hi pots entrar per tres camins, que editen el mateix model i es condicionen entre ells: l'<strong>estructurador</strong>, l'<strong>envolvent</strong> i els <strong>espais</strong>. Tot és al menú <em>Projecte</em> i a la pestanya <em>Projecte</em> de la safata.</p>
+<table>
+<tr><th>Entrada</th><th>Què fa</th><th>Com</th></tr>
+<tr><td>Estructurador</td><td>Parcel·la, paràmetres urbanístics (AMR, plantes, ocupació, edificabilitat, reculades, àtic), nivells i eixos.</td><td>Parcel·la des d'una cara horitzontal (per exemple d'un DXF importat) o del GML de parcel·la del Cadastre descarregat. Paràmetres a mà o importats en JSON. <em>Genera nivells i eixos</em> crea els nivells (PB, P1… i Coberta) i una retícula d'eixos amb la llum màxima indicada.</td></tr>
+<tr><td>Envolvent</td><td>Volum edificable per nivell.</td><td>Es calcula sola a partir de l'àrea edificable (parcel·la menys reculades), l'AMR i l'àtic. Pots afegir, restar o substituir amb una cara seleccionada, copiar-la als nivells superiors o importar una volumetria en JSON/GeoJSON (per exemple de guaitaQuery). Els nivells retocats queden com a «manual».</td></tr>
+<tr><td>Espais</td><td>Habitacions del programa que omplen l'envolvent.</td><td>Dibuixa un rectangle o polígon i fes <em>Cara → espai</em>: l'espai nou retalla els que trepitja (encaix). <em>Divideix</em> parteix els espais amb les línies seleccionades; <em>Uneix</em> fusiona espais contigus; <em>Doble alçada</em> allarga l'espai al nivell superior. Sota una coberta inclinada, l'espai s'adapta als plans de la cara inferior.</td></tr>
+</table>
+<h3>Programa de necessitats</h3>
+<p>Importa un CSV (separador <kbd>;</kbd> o <kbd>,</kbd>) amb les columnes nom, funció, superfície (m²) o volum (m³), nivell, quantitat i relacions <em>adjacent</em>, <em>a prop</em> i <em>lluny</em> (diversos noms separats per <kbd>|</kbd>). El diàleg <em>Programa i graf</em> mostra el diagrama de bombolles i la comparació objectiu/real. <em>Genera esbós</em> reparteix cada nivell entre els espais del programa, en l'ordre del graf i amb els talls ajustats als eixos; la superfície sobrant queda com a <em>Espai lliure</em>. Els espais dibuixats a mà es respecten.</p>
+<p>Exemple:</p>
+<pre>Nom;Funció;Superfície (m2);Nivell;Quantitat;Adjacent;A prop;Lluny
+Estar;Estar;30;PB;1;Cuina;Rebedor;
+Cuina;Cuina;14;PB;1;Estar;;Dormitori
+Dormitori;Dormir;14;P1;3;;;Cuina</pre>
+<h3>Construcció derivada</h3>
+<p>Activa <em>Murs</em>, <em>Forjats</em> i <em>Pilars als eixos</em> a la secció Construcció. Els murs de façana creixen cap a fora des del límit de l'espai i els envans queden centrats entre espais; els forjats cobreixen els espais que neixen o acaben a cada nivell (les dobles alçades hi deixen el buit); els pilars van a les interseccions d'eixos dins l'envolvent. Són elements BIM normals (IFC, plànols, seccions) que es regeneren quan canvien espais, nivells o eixos. Pots deixar oberta una cara o donar-li un gruix propi; les portes i finestres d'un mur generat es conserven.</p>
+<h3>Avaluació</h3>
+<p>La secció Avaluació comprova en continu el sostre i l'ocupació, l'AMR, els espais fora de l'envolvent, els solapaments, el programa (espais sense assignar, desviacions de més del 15 %, adjacències no complertes) i les arestes fora dels eixos. Els errors no es corregeixen sols: un clic selecciona els espais afectats, que també es marquen en vermell al 3D. <em>Ajusta als eixos</em> porta els vèrtexs propers sobre els eixos; si després desplaces un eix, els espais que hi són el segueixen.</p>
+<p>A l'IFC, cada espai s'exporta com a <code>IfcSpace</code> amb <code>Pset_SpaceCommon</code> i <code>Pset_guaitaBIMup_Espai</code> (funció, superfície, volum i objectiu del programa).</p>
+
 <h2>Navegació</h2>
 <table>
 <tr><th>Acció</th><th>Com</th></tr>
@@ -56,7 +77,7 @@ footer { margin-top: 2rem; font-size: .85rem; color: #666; }
 <p>El model es pot exportar a IFC i a DXF des dels menús d’exportació.</p>
 
 <footer>
-guaitaBIMup — AGPL-3.0-only. Part de la suite Guaita Apps.
+guaitaBIMup — AGPL-3.0-only. Part de la suite Guaita Apps. Inclou Three.js (MIT), OpenSKP (MIT) i Clipper2 (Boost Software License 1.0, © Angus Johnson). El model d'espais segueix la proposta del B-model de Kristian Agger (Escola d'Arquitectura d'Aarhus, CIB W78 1998 i 2002).
 </footer>
 </body>
 </html>

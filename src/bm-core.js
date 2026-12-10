@@ -434,8 +434,8 @@ const BM = (() => {
     }
     if (grids && grids.length && bm.cells.length) {
       let off = 0; const offC = [];
-      for (const c of bm.cells) { const n = c.pts.filter(p => !grids.some(g => distLine(p, g.a, g.b) < 0.02)).length; if (n) { off += n; offC.push(c.id); } }
-      if (off) add('info', 'grid', off + ' vèrtexs d’espai fora dels eixos', offC);
+      for (const c of bm.cells) { const r = c.pts; let n = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; if (!grids.some(g => distLine(a, g.a, g.b) < 0.02 && distLine(b, g.a, g.b) < 0.02)) n++; } if (n) { off += n; offC.push(c.id); } }
+      if (off) add('info', 'grid', off + ' arestes d’espai fora dels eixos', offC);
     }
     return out;
   }

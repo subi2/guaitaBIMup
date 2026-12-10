@@ -18,6 +18,8 @@ Obre `pagescat/index.html` des d'una adreça HTTPS (per exemple GitHub Pages) am
 
 ### Funcions
 
+**Projecte (B-model), la base del model:** l'edifici és una subdivisió de l'espai en espais funcionals i constructius. Tres entrades combinables sobre el mateix model: estructurador (parcel·la des d'una cara o del GML del Cadastre, paràmetres urbanístics, nivells i eixos), envolvent per nivell (reculades, AMR, àtic, afegeix/resta) i espais (encaix, divisió, unió, dobles alçades, adaptació a coberta). Programa de necessitats en CSV amb graf de relacions i esbós automàtic; murs, forjats i pilars derivats; avaluació contínua; espais exportats com a `IfcSpace`.
+
 Navegació configurable, dibuix amb snaps (final, punt mig, creuaments), eixos de pilars, murs, forjats, pilars, obertures amb forat real, escales rectes, en L i en U, components amb eixos, seccions BIM i estils de visualització. Exportació IFC i DXF.
 
 ### Fitxers
@@ -29,6 +31,8 @@ Navegació configurable, dibuix amb snaps (final, punt mig, creuaments), eixos d
 | `pagescat/manifest.webmanifest`, `sw.js`, `icon-*.png` | Fitxers PWA; estan a la mateixa carpeta que l'aplicació |
 | `LICENSE` | AGPL-3.0-only |
 | `src/`, `build.js`, `dist/` | Codi font i generació de l'HTML |
+| `src/bm-core.js` | Nucli del B-model (sense DOM; `node test/bm_core_test.js`) |
+| `docs/superpowers/` | Disseny i pla de la refundació sobre el B-model |
 
 ### Ús
 
@@ -41,13 +45,13 @@ Obre `pagescat/index.html` al navegador. Per generar-lo des del codi: `node buil
 
 ### Contribuir i llicència
 
-Copyright (c) 2026 subi2 i col·laboradors de guaitaBIMup. Llicència AGPL-3.0-only, text complet a `LICENSE`. Els components de tercers i les seves llicències són a `dist/third-party-skp.txt`.
+Copyright (c) 2026 subi2 i col·laboradors de guaitaBIMup. Llicència AGPL-3.0-only, text complet a `LICENSE`. Els components de tercers i les seves llicències són a `dist/third-party-skp.txt` i `dist/third-party-clipper2.txt` (Clipper2, Boost Software License 1.0, © Angus Johnson 2010-2023). El model d'espais segueix la proposta del B-model de Kristian Agger (Escola d'Arquitectura d'Aarhus, CIB W78 1998 i 2002); el codi és original.
 
 ---
 
 ## English
 
-Single-file 3D modeller with BIM tools, in the style of SketchUp. No cloud and no CDN.
+Single-file 3D modeller with BIM tools, in the style of SketchUp. No cloud and no CDN. Since v0.61 the model is built on a space model (B-model): structure grid, envelope and spaces, a needs programme (CSV), derived walls/slabs/columns, continuous checks and `IfcSpace` export.
 
 ### Install as an app (PWA)
 

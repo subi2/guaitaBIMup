@@ -1,6 +1,19 @@
 # guaitaBIMup — document de millores (només pendents)
 
-Actualitzat a la v0.50.0. El que ja s'ha fet es treu d'aquí.
+Actualitzat a la v0.66.0. El que ja s'ha fet es treu d'aquí.
+
+## Projecte (B-model) · pendents després de v0.66.0
+
+- [ ] **Selecció d'espais al 3D** (ara es seleccionen al panell Projecte) i **etiquetes** de nom i superfície a la vista.
+- [ ] **Edició directa** dels vèrtexs d'un espai amb grips (ara: cara → espai, divideix, uneix, ajusta als eixos).
+- [ ] **Format de la volumetria de guaitaQuery:** s'importa JSON `{levels:[{name|elev, pts}]}` o GeoJSON amb `properties.level/elev`; confirmar el format real de Query.
+- [ ] **NN.UU. automàtiques:** ara es fan a mà o amb JSON (p. ex. sortida de guaitaAnalisiSolarCadastral); acordar l'esquema del JSON.
+- [ ] **Forjats amb forats:** el forjat paramètric no admet forats; es parteix per rectes que passen pels forats (dobles alçades).
+- [ ] **Murs sota cobertes inclinades:** els murs generats van fins al nivell superior; enllaçar-los amb el retall per coberta que ja tenen els murs manuals.
+- [ ] **Partides BC3** (guaitaPreus) per tipus de cara i d'element; base del modelador IFCx.
+- [ ] **IfcRelSpaceBoundary** a l'IFC a partir de les cares de la topologia.
+- [ ] **Esbós automàtic:** les desviacions de superfície poden arribar al 40–50 % en espais petits quan els talls s'ajusten als eixos; provar talls lliures + ajust posterior.
+- [ ] **Eixos girats que no són paral·lels després de moure'ls:** els espais només segueixen desplaçaments paral·lels.
 
 ## Interfície i caseta de vistes (Views House)
 
