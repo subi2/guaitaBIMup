@@ -10,7 +10,7 @@ function parseNum(s) {
   if (s.endsWith('mm')) { k = 0.001; s = s.slice(0, -2); } else if (s.endsWith('cm')) { k = 0.01; s = s.slice(0, -2); } else if (s.endsWith('m')) s = s.slice(0, -1);
   const v = parseFloat(s); return isFinite(v) ? v * k : null;
 }
-function refreshAll() { bmSync(); regenPar(); rebuild(); bmRender(); renderTray(); syncUI(); }
+function refreshAll() { regenPar(); rebuild(); renderTray(); syncUI(); }
 function refreshSel() { rebuildSel(); renderInfo(); syncUI(); }
 function setTool(name) { if (!TOOLS[name]) return; cancelTool(); S.tool = name; T = TOOLS[name]; if (T.onSet) T.onSet(); syncUI(); }
 function cancelTool() { for (const k of Object.keys(st)) delete st[k]; LOCK = null; clearPrev(); setHover(null); gSel.position.set(0, 0, 0); $('vcb').value = ''; $('tip').style.display = 'none'; $('selBox').style.display = 'none'; needRender = true; }
@@ -39,7 +39,6 @@ function selectEntity(en, mode) {
 
 /* ---------- ordres ---------- */
 function doDelete() {
-  if (!selCount() && !S.selAnn.dims.size && !S.selAnn.texts.size && S.bmSel && S.bmSel.size && S.show.bm !== false && S.show.bmCells !== false && typeof bmCellsDelete === 'function') { bmCellsDelete(); return; } /* v0.67 · Supr esborra els espais seleccionats (només si són visibles i no hi ha res més seleccionat) */
   if (!selCount() && !S.selAnn.dims.size && !S.selAnn.texts.size) return; pushUndo('esborrar'); const { c } = ctxInfo(); delSelAnn();
   for (const id of S.sel.groups) c.groups.delete(id);
   for (const id of S.sel.faces) K.removeFace(c, id);
@@ -108,8 +107,6 @@ TOOLS.select = {
     }
     const an = pickAnn(mx, my); if (an) { selAnnOp(an, selMode(ev)); return; }
     const en = pickEntity(mx, my);
-    if (!en && !S.ctx.length && typeof bmPickCell === 'function') { const cid = bmPickCell(mx, my); if (cid != null) { if (selMode(ev) === 'replace') clearSel(); bmSelCell(cid, selMode(ev)); refreshSel(); return; } }
-    if (S.bmSel && S.bmSel.size && selMode(ev) === 'replace') { S.bmSel.clear(); bmRender(); renderTray(); }
     if (en && en.type === 'outside') { exitCtx(); return; }
     if (confirmTab(selMode(ev))) return;
     if (ev.detail >= 3 && en && en.type !== 'outside') { tripleSel(en, selMode(ev)); return; }
@@ -117,7 +114,6 @@ TOOLS.select = {
   },
   dbl(ev, mx, my) {
     const en = pickEntity(mx, my);
-    if (!en && !S.ctx.length && typeof bmPickCell === 'function') { const cid = bmPickCell(mx, my); if (cid != null) { bmCellEdit(cid); return; } }
     if (!en || en.type === 'outside') { exitCtx(); return; }
     if (en.type === 'group') { S.ctx.push(en.id); clearSel(); refreshAll(); return; }
     if (en.type === 'face') { const { c } = ctxInfo(), f = c.faces.get(en.id); clearSel(); S.sel.faces.add(f.id); for (const l of [f.loop, ...f.holes]) for (let i = 0; i < l.length; i++) { const e = K.edgeBetween(c, l[i], l[(i + 1) % l.length]); if (e) S.sel.edges.add(e.id); } refreshSel(); }

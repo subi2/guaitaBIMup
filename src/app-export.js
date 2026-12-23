@@ -125,15 +125,9 @@ function ifcMap(cls, v) {
 }
 const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
 function ifcGuid(seed) {
-  /* v0.72.2 · 128 bits: quatre hash FNV-1a independents (bases diferents), cadascun llavor d'un PRNG que dona 4 bytes.
-     Abans era un sol hash de 32 bits (només 2^32 GUID possibles). El resultat continua sent determinista per a cada llavor. */
-  const BASES = [2166136261, 0x9E3779B9, 0x85EBCA6B, 0xC2B2AE35];
-  let bits = '';
-  for (let k = 0; k < 4; k++) {
-    let h = BASES[k] >>> 0; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= k * 0x27D4EB2F; h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B);
-    let a = h >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    for (let i = 0; i < 4; i++) bits += Math.floor(rnd() * 256).toString(2).padStart(8, '0');
-  }
+  let h = 2166136261; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+  let a = h >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let bits = ''; for (let i = 0; i < 16; i++) bits += Math.floor(rnd() * 256).toString(2).padStart(8, '0');
   let s = B64[parseInt(bits.slice(0, 2), 2)]; for (let i = 2; i < 128; i += 6) s += B64[parseInt(bits.slice(i, i + 6), 2)]; return s;
 }
 const stepStr = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "''").replace(/[^\x20-\x7e]/g, c => { const h = c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'); return '\\X2\\' + h + '\\X0\\'; }) + "'";
@@ -163,7 +157,7 @@ function buildIFC(els, opt) {
   E('IFCRELAGGREGATES(' + G('agg3') + ',' + oh + ',$,$,' + bld + ',(' + [...stor.values()].map(s => s.id).join(',') + '))');
   const styles = new Map(); const styleOf = hex => { let s = styles.get(hex); if (!s) { const c = hexRGB(hex), col = E('IFCCOLOURRGB($,' + rf(c[0]) + ',' + rf(c[1]) + ',' + rf(c[2]) + ')'), rd = E('IFCSURFACESTYLERENDERING(' + col + ',$,$,$,$,$,$,$,.NOTDEFINED.)'); s = E('IFCSURFACESTYLE(' + stepStr(hex) + ',.BOTH.,(' + rd + '))'); styles.set(hex, s); } return s; };
   let count = 0, proxies = 0, openShells = 0; const idOf = new Map(), PARS = parById(), have = new Set(els.map(e => e.id));
-  const PENDF = []; els = els.concat(openingEls().filter(o => have.has(o.voids) || o.fills)); if (typeof bmSpaceEls === 'function' && opt.spaces !== false) els = els.concat(bmSpaceEls());
+  const PENDF = []; els = els.concat(openingEls().filter(o => have.has(o.voids) || o.fills));
   for (const el of els) {
     if (el.fills && !idOf.has(el.fills)) continue;
     const lv = elLevel(el), st = stor.get(lv ? lv.id : levels[0].id) || [...stor.values()][0], dz = [0, 0, st.elev];
@@ -204,7 +198,6 @@ function buildIFC(els, opt) {
     count++;
   }
   for (const [op, fid] of PENDF) if (idOf.has(fid)) E('IFCRELFILLSELEMENT(' + G('rfc' + fid) + ',' + oh + ',$,$,' + op + ',' + idOf.get(fid) + ')');
-  if (typeof bmBoundaries === 'function') { const nb = bmBoundaries({ E, G, oh, idOf, rf }); if (nb) notes.push(nb + ' límits d’espai (IfcRelSpaceBoundary) a partir de les cares del B-model.'); }
   for (const [k, s] of stor) {
     if (s.items.length) E('IFCRELCONTAINEDINSPATIALSTRUCTURE(' + G('ct' + k) + ',' + oh + ',$,$,(' + s.items.join(',') + '),' + s.id + ')');
     if (s.agg.length) E('IFCRELAGGREGATES(' + G('ag' + k) + ',' + oh + ',$,$,' + s.id + ',(' + s.agg.join(',') + '))');

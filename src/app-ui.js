@@ -172,7 +172,6 @@ function menuDefs() {
     ['Dibuixa', tools(['line', 'freehand', 'rect', 'rrect', 'circle', 'poly', 'arc'])],
     ['Modifica', [...tools(['select', 'eraser', 'paint']), { sep: 1 }, ...tools(['pushpull', 'move', 'copy', 'rotate', 'scale', 'followme', 'offset']), { sep: 1 }, ...tools(['trim', 'split', 'join', 'mirror', 'align', 'lineoff']), { sep: 1 }, { l: 'Arestes', sub: [{ l: 'Suavitza la selecció', f: () => edgeSoftSet(1) }, { l: 'Endureix la selecció', f: () => edgeSoftSet(2) }, { l: 'Segons l’angle de l’estil', f: () => edgeSoftSet(0) }] }, { l: 'Sòlids (booleanes)', sub: BOOL_ITEMS() }]],
     ['Mesura', tools(['tape', 'dim', 'protr', 'text', 'section'])],
-    ['Projecte', bmMenu()],
     ['BIM', [...tools(['level', 'grid', 'refplane']), { sep: 1 }, ...tools(['wall', 'column', 'slab', 'roof', 'stair', 'opening', 'door', 'win', 'comp', 'bsec']), { sep: 1 }, ...tools(['matf', 'pad', 'strip']), { sep: 1 }, ...tools(['ifc']), { l: 'Classificació assistida…', f: () => classDlg() }, { l: 'Taller (dades BIM, vistes, plànols)…', f: () => { GV.sp = 'dades'; pubOpen(); } }, { l: 'Selecciona grups sense classificar', f: () => selectPending() }, { sep: 1 }, { l: 'Mou la selecció al nivell actiu', f: () => toLevel('move') }, { l: 'Copia la selecció al nivell actiu', f: () => toLevel('copy') }, { l: 'Assigna la selecció al nivell actiu', f: () => toLevel('assign') }, { sep: 1 }, { l: 'Nivell de treball', sub: S.model.levels.slice().reverse().map(l => ({ l: l.name + '  ' + fmtElev(l.elev), f: () => setLevel(l.id), ck: () => S.level === l.id })) }]],
     ['Finestra', [
       { l: 'Barres d’eines', sub: BAR_DEFS.map(d => ({ l: d[1], f: () => toggleBar(d[0]), ck: () => !LAY.bars[d[0]].hidden })) },
@@ -290,7 +289,7 @@ function scenesPanel(b) {
 function scenesPanelOld(b) { S.model.views.forEach(v => { const r = el('div', 'row', '<span class="gw">' + esc(v.name) + '</span>'); const o = el('button', 'btn sm', 'Obre'); o.onclick = () => openView('scene:' + v.id); const x = el('button', 'x', '✕'); x.onclick = () => { pushUndo(); S.model.views = S.model.views.filter(y => y !== v); closeTab('scene:' + v.id); refreshAll(); }; r.appendChild(o); r.appendChild(x); b.appendChild(r); }); }
 
 /* ---------- estat, pestanyes i sincronització ---------- */
-function updFileInfo() { $('fileName').textContent = S.fileName; $('fileState').textContent = S.dirty ? 'sense desar' : ''; $('fileInfo').classList.toggle('dirty', S.dirty); document.title = (S.dirty ? '• ' : '') + S.fileName + ' — ' + APPNAME + ' ' + VERSION; }
+function updFileInfo() { $('fileName').textContent = S.fileName; $('fileState').textContent = S.dirty ? 'sense desar' : ''; $('fileInfo').classList.toggle('dirty', S.dirty); document.title = (S.dirty ? '• ' : '') + S.fileName + ' — guaitaBIMup ' + VERSION; }
 function syncUI() {
   document.querySelectorAll('.tb[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === S.tool));
   const i = TOOLINFO[S.tool]; $('stTool').textContent = S.boolPend ? 'BOOLEANA · ' + BOOL_NAMES[S.boolPend] : (i ? i[0] : S.tool); $('stHint').textContent = S.boolPend ? 'Selecciona A i B, després Enter · Esc cancel·la' : (i ? i[2] : '');
@@ -354,7 +353,7 @@ window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault()
 /* ---------- diàlegs ---------- */
 function dlg(html) { $('dlgBox').innerHTML = html + '<div style="text-align:right"><button class="btn acc" id="dlgOk">Tanca</button></div>'; $('dlg').classList.add('show'); $('dlgOk').onclick = () => $('dlg').classList.remove('show'); }
 $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').classList.remove('show'); };
-function aboutDlg() { dlg('<h3>' + APPNAME + ' ' + VERSION + '</h3><p>Modelador BIM de la suite Guaita Apps que parteix dels espais (B-model): estructurador, envolvent, espais del programa de necessitats i construcció derivada. Evolució de guaitaBIMup, amb nivells, eixos de pilars, classificació IFC i projeccions cònica, axonomètrica, cavallera i militar.</p><p>© SBS BiM Consulting, Jordi Subirós · Llicència AGPL-3.0-only.<br>Inclou Three.js (MIT) © 2010–2023 three.js authors, OpenSKP (MIT) i Clipper2 (Boost Software License 1.0) © Angus Johnson 2010–2023.</p>'); }
+function aboutDlg() { dlg('<h3>guaitaBIMup ' + VERSION + '</h3><p>Modelador 3D tipus SketchUp de la suite Guaita Apps, amb nivells, eixos de pilars, classificació IFC i projeccions cònica, axonomètrica, cavallera i militar.</p><p>© SBS BiM Consulting, Jordi Subirós · Llicència AGPL-3.0-only.<br>Inclou Three.js (MIT) © 2010–2023 three.js authors.</p>'); }
 
 /* ---------- teclat ---------- */
 let seq = '', seqT = null;

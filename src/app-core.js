@@ -5,8 +5,7 @@
    inferència i selecció de punts.
    ============================================================ */
 'use strict';
-const VERSION = '0.74.0';
-const APPNAME = 'guaitaBIMup Espai'; /* v0.67 · nom visible (internament continua sent guaitaBIMup) */
+const VERSION = '0.60.0';
 const V = K.V;
 const $ = id => document.getElementById(id);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -48,7 +47,6 @@ function newModel() {
   m.materials = PALETTE.map(([name, color]) => ({ name, color }));
   m.levels = [{ id: m.nid++, name: 'Nivell 0', elev: 0 }];
   m.views = [{ id: m.nid++, name: 'Escena 1', cam: null }];
-  m.bm = BM.newBM();
   return m;
 }
 function ctxInfo() {
@@ -58,7 +56,7 @@ function ctxInfo() {
 }
 const toLocal = p => V.sub(p, ctxInfo().off);
 const workZ = () => { const l = S.model.levels.find(x => x.id === S.level); return l ? l.elev : 0; };
-function clearSel() { S.sel.faces.clear(); S.sel.edges.clear(); S.sel.groups.clear(); if (S.bmSel) S.bmSel.clear(); const A = S.selAnn; if (A.dims.size || A.texts.size) { A.dims.clear(); A.texts.clear(); if (typeof rebuildAnnot === 'function') rebuildAnnot(); } }
+function clearSel() { S.sel.faces.clear(); S.sel.edges.clear(); S.sel.groups.clear(); const A = S.selAnn; if (A.dims.size || A.texts.size) { A.dims.clear(); A.texts.clear(); if (typeof rebuildAnnot === 'function') rebuildAnnot(); } }
 const selCount = () => S.sel.faces.size + S.sel.edges.size + S.sel.groups.size;
 
 /* ---------- desfer / refer ---------- */
@@ -197,7 +195,6 @@ const _v = new THREE.Vector3();
 function toScreen(p) { _v.set(p[0], p[1], p[2]).project(cam); return { x: (_v.x + 1) / 2 * (view.clientWidth || 1), y: (1 - _v.y) / 2 * (view.clientHeight || 1), z: _v.z }; }
 function modelBox() {
   const b = K.bbox(S.model.root);
-  if (typeof bmBox === 'function') { const m = bmBox(); if (m) { if (!isFinite(b.min[0])) return m; for (let i = 0; i < 3; i++) { b.min[i] = Math.min(b.min[i], m.min[i]); b.max[i] = Math.max(b.max[i], m.max[i]); } } }
   if (!isFinite(b.min[0])) return { min: [0, 0, 0], max: [6, 6, 3], empty: true };
   return b;
 }

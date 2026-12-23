@@ -1,23 +1,6 @@
 # guaitaBIMup — document de millores (només pendents)
 
-Actualitzat a la v0.74.0. El que ja s'ha fet es treu d'aquí.
-
-## Projecte (B-model) · pendents després de v0.66.0
-
-- [ ] **Unions en T en moure vèrtexs:** si el vèrtex mogut és a mig costat d'un veí, l'encaix evita solapaments però pot deixar un buit; no s'avisa dels buits entre espais.
-- [ ] **Format de la volumetria de guaitaQuery:** s'importa JSON `{levels:[{name|elev, pts}]}` o GeoJSON amb `properties.level/elev`; confirmar el format real de Query.
-- [ ] **NN.UU. automàtiques:** ara es fan a mà o amb JSON (p. ex. sortida de guaitaAnalisiSolarCadastral); acordar l'esquema del JSON.
-- [ ] **Forjats amb forats:** el forjat paramètric no admet forats; es parteix per rectes que passen pels forats (dobles alçades).
-- [ ] **Murs sota cobertes amb la cara inferior plana:** van fins al nivell (no fins a la coberta). Les cobertes fetes amb «Coberta sobre els espais» ja cobreixen el gruix de les façanes; les dibuixades a mà, cal donar-los voladís.
-- [ ] **Ajustar els espais als murs** (fase posterior del projecte): que el límit de l'espai passi a la cara interior real dels murs (superfícies útils exactes), conservant la relació espai–mur.
-- [ ] **Partides BC3** (guaitaPreus) per tipus de cara i d'element; base del modelador IFCx. *Decisió de Jordi (2026-12-10): primer millores dels modeladors; BC3, partides i altres dimensions BIM després.*
-- [ ] **IfcRelSpaceBoundary de 2n nivell** (IfcRelSpaceBoundary2ndLevel, parells de límits correspondents) i límits virtuals entre espais sense mur.
-
-- [ ] **Quadre de superfícies:** les cantonades dels murs que entren a l'espai es descompten dues vegades (error de t²/4 per cantonada); superfície computable segons normativa (coeficients per terrasses, alçades lliures < 1,50 m…).
-- [ ] **Esbós automàtic:** les desviacions de superfície poden arribar al 40–50 % en espais petits quan els talls s'ajusten als eixos; provar talls lliures + ajust posterior.
-- [ ] **Eixos girats que no són paral·lels després de moure'ls:** els espais només segueixen desplaçaments paral·lels.
-- [ ] **Doble alçada que neix més avall:** `cellDouble` només retalla els espais que comencen dins del rang; els que hi entren des de baix es marquen com a solapament a l'avaluació.
-- [ ] **Excepcions de cara (gruix, oberta):** la clau és geomètrica (nivell, espais i extrems al mm); si es mou la cara, l'excepció es perd (no s'aplica a una altra cara). Les portes i finestres es reallotgen al mur que solapa l'antic o queden lliures.
+Actualitzat a la v0.50.0. El que ja s'ha fet es treu d'aquí.
 
 ## Interfície i caseta de vistes (Views House)
 
