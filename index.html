@@ -99,6 +99,7 @@ footer a{color:var(--a)}
   <div class="bar"><i style="background:var(--a)"></i><i style="background:var(--a2)"></i><i style="background:var(--a3)"></i><i style="background:var(--a4)"></i></div>
   <p class="ca" style="margin:.8rem 0 0">Programari tal com és, sense garanties. Consulteu la llicència per als termes.</p>
   <p class="en" style="margin:.8rem 0 0">Software provided as is, without warranty. See the licence for terms.</p>
+<p class="gc-nota" style="font-size:.8rem;line-height:1.5;opacity:.8;max-width:78ch;margin:1.2rem 0 0">Aquesta pàgina compta visites i clics amb <a href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer" style="color:inherit">GoatCounter</a>, sense galetes i sense desar la teva IP (<a href="https://guaitaapps.goatcounter.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">estadístiques públiques</a>). L'app no porta cap comptador.<br><span lang="en">This page counts visits and clicks with <a href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer" style="color:inherit">GoatCounter</a>, with no cookies and without storing your IP (<a href="https://guaitaapps.goatcounter.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">public statistics</a>). The app carries no counter.</span></p>
 </footer>
 </div>
 <script>
@@ -111,6 +112,30 @@ footer a{color:var(--a)}
   document.getElementById('bCa').onclick=function(){setL('ca')};
   document.getElementById('bEn').onclick=function(){setL('en')};
   document.getElementById('bTh').onclick=function(){setT(h.dataset.t==='l'?'d':'l')};
+})();
+</script>
+<script>
+/* Estadístiques de visites (GoatCounter): només a la pàgina publicada, mai en una còpia local ni dins l'app. */
+(function(){
+  if(location.hostname!=="subi2.github.io")return;
+  var EINA="guaitaBIMup",g=document.createElement("script");
+  g.async=true;g.src="https://gc.zgo.at/count.js";g.setAttribute("data-goatcounter","https://guaitaapps.goatcounter.com/count");document.head.appendChild(g);
+  document.addEventListener("click",function(e){
+    var a=e.target.closest&&e.target.closest("a[href]"),u,p,t,l,n;
+    if(!a||!window.goatcounter||!window.goatcounter.count)return;
+    u=a.href;p=decodeURIComponent(a.pathname||"");
+    if(/github\.com\/subi2/i.test(u))t=/SPONSORS/i.test(u)?"patrocini":"codi";
+    else if(a.hostname!==location.hostname||a.pathname===location.pathname)return;
+    else if(/SPONSORS/i.test(p))t="patrocini";
+    else if(/(HLP|ajuda|help)[^/]*\.html$/i.test(p))t="ajuda";
+    else if(a.hasAttribute("download"))t="descarrega";
+    else if(/(pageCAT|pagesENG)\/index\.html$/.test(p)&&/^(guaitaFitxers|guaitaGBxml|guaitaCO2)$/.test(EINA))return;
+    else if(/\.html$/i.test(p))t="obre";
+    else return;
+    l=/pageseng|-ENG|_EN\b|help\.html$/i.test(p)||(/\/app\//.test(p)&&/^en/i.test(document.documentElement.lang))?"en":"ca";
+    n=t+"/"+EINA+(t==="codi"||t==="patrocini"?"":"-"+l);
+    window.goatcounter.count({path:n,title:n,event:true});
+  },true);
 })();
 </script>
 </body>
