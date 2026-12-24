@@ -2,7 +2,7 @@
 
 # guaitaBIMup
 
-> **⚠️ Versió Alpha.** En desenvolupament: pot tenir errors i canviar sense avís. Fes còpies de seguretat dels models. / **⚠️ Alpha version.** Under development: may contain bugs and change without notice. Back up your models.
+> **⚠️ Versió pre-alpha.** En desenvolupament: pot tenir errors i canviar sense avís. Fes còpies de seguretat dels models. / **⚠️ Pre-alpha version.** Under development: may contain bugs and change without notice. Back up your models.
 
 [Català](#català) · [English](#english)
 
